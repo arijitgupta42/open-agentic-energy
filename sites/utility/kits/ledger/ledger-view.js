@@ -130,22 +130,48 @@ export class LedgerView {
       this.list.append(this.make("li", "ledger-empty", "Nothing is recorded in this chat yet. Ask the assistant something and each agent and tool call is added here."));
       return;
     }
+    const ended = new Set(blocks.filter((block) => block.phase === "end").map((block) => block.span));
     for (const block of blocks) {
       const row = this.make("li", "ledger-block");
       row.dataset.index = String(block.index);
       if (block.span) {
         row.dataset.span = block.span;
       }
-      const what = block.kind === "agent" || block.kind === "tool" ? `${block.kind} ${block.name} ${block.phase}` : block.kind;
+      const what = LedgerView.describe(block);
       const signer = block.signer.agent;
       row.append(this.make("span", "ledger-index", String(block.index)), this.make("span", "ledger-signer", signer), this.make("span", "ledger-kind", what), this.make("code", "ledger-hash", block.hash.slice(0, 8)));
-      const mark = this.make("span", "ledger-mark", this.markFor(block.index));
+      const open = block.phase === "start" && !ended.has(block.span);
+      const mark = this.make("span", "ledger-mark", open && (!this.result || this.result.ok) ? "open" : this.markFor(block.index));
+      if (open) {
+        row.dataset.open = "yes";
+        mark.title = "Started, with no end recorded yet. For a change on the page, this means the outcome is unknown.";
+      }
       row.append(mark);
       if (this.result && !this.result.ok && this.result.index === block.index) {
         row.dataset.state = "bad";
       }
       this.list.append(row);
     }
+  }
+
+  /**
+   * Say what a block records, in a few words.
+   *
+   * :param block: A block.
+   * :return: Text such as "agent front start" or "consent localhost:8081 allow".
+   */
+  static describe(block) {
+    const inferred = block.inferred ? " (inferred)" : "";
+    if (block.kind === "consent" || block.kind === "confirmation") {
+      return `${block.kind} ${block.name} ${block.decision}${block.automatic ? " (automatic)" : ""}${inferred}`;
+    }
+    if (block.kind === "stop") {
+      return `stop ${block.name}${inferred}`;
+    }
+    if (block.phase) {
+      return `${block.kind} ${block.name} ${block.phase}`;
+    }
+    return block.kind;
   }
 
   /**

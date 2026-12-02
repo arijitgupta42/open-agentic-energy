@@ -1,4 +1,4 @@
-// Workflow 22: the Ledger tab beside "The swarm at work". The real runtime and swarm run
+// Workflows 22 and 23: the Ledger tab beside "The swarm at work". The real runtime and swarm run
 // on the scripted router in scripted-router.mjs; the ledger signs and verifies with the
 // browser's own WebCrypto.
 import { test } from "@e2e-dev/web";
@@ -36,4 +36,33 @@ test("22. Every site has a Ledger tab, and a chat's chain verifies after an answ
   await browser.locator(".ledger-verify").click();
   await expect(browser.locator(".ledger-status")).toContainText("Verified");
   await expectNoCspViolations(browser);
+});
+
+test("23. The ledger records the partners, the consent answers and the model calls of a heat pump question, and never the key", async ({ app, screen, browser }) => {
+  await useScriptedRouter(browser, PARTNERS);
+  await app.open("/");
+  await screen.getByPlaceholder("Paste your API key").fill(TEST_KEY);
+  await screen.getByRole("button", "Save and start").tap();
+  await expect(screen.getByText("Assistant connected to this page.")).toBeVisible();
+  await screen.getByRole("textbox", "Your request").fill(QUESTION);
+  await screen.getByRole("button", "Send").tap();
+  for (const partner of ["Heatwright Home Energy", "Fernbrook Retrofit Grants"]) {
+    const card = screen.getByRole("group", new RegExp(`Contact ${partner} on your behalf`));
+    await expect(card).toBeVisible();
+    await card.getByRole("button", "Allow").tap();
+  }
+  await expect(screen.getByText(/^Plan: /)).toBeVisible();
+  await browser.locator('.ledger-tab[data-tab="ledger"]').click();
+  const rows = browser.locator(".ledger-block");
+  await expect(rows.filter({hasText: "consent localhost:8081 allow"})).toHaveCount(1);
+  await expect(rows.filter({hasText: "consent localhost:8082 allow"})).toHaveCount(1);
+  await expect(rows.filter({hasText: "remote_call heatwright_installers start"})).toHaveCount(1);
+  await expect(rows.filter({hasText: "remote_call fernbrook_grants end"})).toHaveCount(1);
+  await expect(rows.filter({hasText: "mcp estimate end"}).first()).toBeVisible();
+  await expect(rows.filter({hasText: "model openrouter.ai end"}).first()).toBeVisible();
+  await browser.locator(".ledger-verify").click();
+  await expect(browser.locator(".ledger-status")).toContainText("Verified");
+  // Nothing in the page's ledger holds the key.
+  const holdsKey = await browser.evaluate((key) => document.querySelector("#ledger-pane").textContent.includes(key), TEST_KEY);
+  expect(holdsKey).toBe(false);
 });
