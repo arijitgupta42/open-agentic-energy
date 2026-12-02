@@ -15,6 +15,12 @@ differs. Never edit a copy.
   `A2A-Version: 1.0`; anything else gets `VersionNotSupportedError` (-32009).
 - `SendMessage`: runs one skill once and returns a final Task. `GetTask` and `CancelTask`
   return `TaskNotFoundError` and `ListTasks` an empty list, because no task is kept.
+- A message with only text gets the list of skills (or runs a skill named exactly, if it
+  needs no input). A message whose text or data holds the shape of an email address, a phone
+  number or a reference code (`PersonalDetails`) gets a `TASK_STATE_REJECTED` task with the
+  reason, and nothing runs. It cannot recognise a name.
+- A body over 16 KB gets HTTP 413, read as a stream so a huge one is never held. Nothing
+  about a request is logged.
 - Streaming, push notifications and the extended card are declared unsupported, and their
   methods return the errors the specification names.
 - A signed Agent Card at `/.well-known/agent-card.json`: ES256 JWS over RFC 8785 canonical

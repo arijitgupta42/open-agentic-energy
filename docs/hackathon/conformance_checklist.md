@@ -96,11 +96,12 @@ repository's own code. Do not hide them.
 - A partner network that runs in the caller's tab is recorded by the caller. The caller's
   ledger is the only witness to what that partner's agents did; the partner signs
   nothing until the A2A work lands.
-- A2A (an extra beyond the specification) is under way. Heatwright answers A2A 1.0 with a
-  signed Agent Card and a stateless endpoint; the other two sites do not yet, no site
-  calls another over A2A yet, and nothing signs a receipt. Until the Worker secret
-  `A2A_SIGNING_KEY` is set, the card is signed with a key made in memory, so its key id
-  changes between Worker restarts.
+- A2A (an extra beyond the specification) is under way. Every site answers A2A 1.0 with a
+  signed Agent Card and a stateless endpoint (a skill for each read-only MCP tool); no site
+  calls another over A2A yet, and nothing signs a receipt. The screen for personal details
+  catches an email address, a phone number and a reference code, not a name. The Worker
+  secret `A2A_SIGNING_KEY` must be set on each Worker; without it the card is signed with
+  a key made in memory, so its key id changes between restarts.
 - A default ledger export holds digests only. An export with contents holds the plain
   values, which can include the visitor's account details.
 

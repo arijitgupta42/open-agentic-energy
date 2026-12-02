@@ -1,9 +1,11 @@
 // Each site's A2A server: the kit's A2aServer over the site's own read-only MCP tools, so
 // a skill gives the same answer as the MCP tool of the same name, from the same data and
-// rules modules (CLAUDE.md rules 5 and 13). Only sites listed in A2A_SERVERS answer A2A.
+// rules modules (CLAUDE.md rules 5 and 13). Every site in A2A_SERVERS answers A2A.
 import { A2aJws, A2aServer } from "../kits/a2a/a2a.js";
 import { McpServer } from "./mcp-server.mjs";
+import { GRANTS } from "./tools/grants.mjs";
 import { INSTALLER } from "./tools/installer.mjs";
+import { UTILITY } from "./tools/utility.mjs";
 
 /**
  * Builds a site's A2A server and finds its signing key.
@@ -62,8 +64,20 @@ export class SiteA2a {
   }
 }
 
-/** One A2A server per site id that answers A2A. */
+/** One A2A server per site id. Every site answers A2A. */
 export const A2A_SERVERS = {
+  utility: SiteA2a.build(UTILITY, {
+    description: "Emberwick Energy, a fictional energy supplier: its tariffs, a yearly cost estimate for a usage you give, and what a heat pump would cost to run.",
+    organization: "Emberwick Energy (fictional demo)",
+    url: "https://github.com/arijitgupta42/open-agentic-energy",
+    documentationUrl: "https://github.com/arijitgupta42/open-agentic-energy/blob/dev/docs/architecture.md",
+  }),
+  grants: SiteA2a.build(GRANTS, {
+    description: "Fernbrook Retrofit Grants, a fictional grant body: its schemes and conditions, and which schemes a household could apply for from four answers.",
+    organization: "Fernbrook Retrofit Grants (fictional demo)",
+    url: "https://github.com/arijitgupta42/open-agentic-energy",
+    documentationUrl: "https://github.com/arijitgupta42/open-agentic-energy/blob/dev/docs/architecture.md",
+  }),
   installer: SiteA2a.build(INSTALLER, {
     description: "Heatwright Home Energy, a fictional installer of heat pumps and solar panels: what it fits, with indicative prices, and an estimate for one home.",
     organization: "Heatwright Home Energy (fictional demo)",
