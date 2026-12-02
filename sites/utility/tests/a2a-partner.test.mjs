@@ -23,7 +23,7 @@ const BASE = "http://localhost:8080";
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), `${BASE}/`);
 globalThis.Option = StubOption;
 const { registerActions } = await import("../site-actions.js");
-const { A2aPartner } = await import("../js/a2a-partner.js");
+const { A2aPartner } = await import("../kits/a2a/a2a-partner.js");
 const { AnswerPath } = await import("../js/answer-path.js");
 const { SwarmGraph } = await import("../js/swarm-graph.js");
 
@@ -450,4 +450,12 @@ test("a declined call and a refused request leave no A2A block: nothing was cont
   const refused = wire();
   await A2aPartner.ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify({measure: "heat-pump", note: "sam@example.com"})});
   assert.equal(await a2aBlock(refused), undefined);
+});
+
+test("the partner's plain-text skill is for outside A2A clients: the sites' own agents never ask it", async () => {
+  const wired = wire();
+  const result = await A2aPartner.ask({partner: "heatwright_installers", skill: "ask_site", data: JSON.stringify({question: "hello"})});
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /ask_site is for outside A2A clients/);
+  assert.equal(wired.requests.length + wired.consents.length, 0, "no card and no contact");
 });

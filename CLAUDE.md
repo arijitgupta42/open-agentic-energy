@@ -39,6 +39,8 @@ Run from the repository root. Node.js 22 or newer.
 | `npm run sync-runtime` | Copies `tools/agentify-website/runtime` into each site |
 | `npm run verify-ledger -- <file>` | Checks a downloaded ledger with the same verifier module the page uses |
 | `npm run sync-kits` | Copies each kit source under `kits/` into every site's `kits/` |
+| `npm run a2a-key -- <site\|all>` | The owner's step: makes a site's A2A signing key and pipes it into the Worker secret, never to disk or screen |
+| `npm run spike-neurons -- <origin>` | Measures what an "Ask <site>" question costs in Workers AI Neurons |
 
 After any change to a `.hocon`, an `agent-manifest.json`, a `site-actions.js` or page
 code, run `npm run build && npm test && npm run check`. All three must pass before a
@@ -107,9 +109,10 @@ switch that would otherwise refuse.
    request to a partner never holds a name, email, phone number or reference code, and
    stays under 140 characters. A partner's network gets none of its own site's
    `website_*` tools here; it answers from its own site's read-only `/mcp` tools instead.
-   A partner asked over A2A instead (`website_ask_partner_a2a`) is named in `links.json`
-   under `a2a`, and its origin is in `allowed_peers` and `frame-src`; the same limits and
-   consent card apply.
+   A partner asked over A2A instead (`website_ask_partner_a2a`, from Emberwick's planner and
+   Heatwright's engineer) is named in `links.json` under `a2a`, and its origin is in
+   `allowed_peers` and `frame-src`; the same limits and consent card apply. Keep at least
+   one load-and-run link per site that calls another: A2A never replaces it.
    Two sentences of `partner_rules` differ from the template on purpose (non-personal
    details in the request; a decline is the visitor's choice), so the build warns.
 13. **MCP tools.** A site's MCP tools live in `server/tools/<site>.mjs`, are read-only,
@@ -120,7 +123,8 @@ switch that would otherwise refuse.
 14. **A2A** (`kits/a2a`, `server/a2a-sites.mjs`). A site's A2A skills mirror its read-only MCP
     tools: the same schemas, the same data and rules modules, and no other capability. A
     request carries no credential and no personal detail; the server keeps no task and logs
-    no request content. Answers are signed: each Task carries a receipt, checked against
+    no request content. The plain-text skill `ask_site` is for outside clients only, and runs a
+    site's network with its MCP tools and no partner. Answers are signed: each Task carries a receipt, checked against
     the key in the partner's own Agent Card, and the caller's ledger holds it. The visitor's key is never sent to an A2A
     server, and the visitor sees a consent card before each A2A call to another origin.
     The A2A signing key is a Worker secret, never a file; locally it is a throwaway made in

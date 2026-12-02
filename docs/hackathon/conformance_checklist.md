@@ -98,9 +98,11 @@ repository's own code. Do not hide them.
   nothing. A partner asked over A2A signs a receipt for each answer.
 - A2A (an extra beyond the specification) is under way. Every site answers A2A 1.0 with a
   signed Agent Card and a stateless endpoint (a skill for each read-only MCP tool).
-  Emberwick asks Heatwright over A2A, after a consent card; Heatwright's agents do not run
-  in the visitor's browser then, and its own server answers. No other site calls over A2A
-  yet. Each answer carries a signed receipt, checked against the partner's card key and
+  Emberwick asks Heatwright and Heatwright asks Emberwick over A2A, each after a consent
+  card; the partner's agents do not run in the visitor's browser then, and its own server
+  answers. Fernbrook and every other link keep the specification's load-and-run. An extra
+  plain-text skill (`ask_site`) runs a site's network on a server with Workers AI; it is
+  off until switched on, and uses a model, so its answers are not grounded by the page. Each answer carries a signed receipt, checked against the partner's card key and
   kept in the caller's ledger. The key comes from the partner's own card, so a receipt proves
   what that origin answered, not that the origin is honest. The screen for personal details
   catches an email address, a phone number and a reference code, not a name. The Worker
@@ -114,6 +116,7 @@ repository's own code. Do not hide them.
 - [ ] `npm run check` and `npm test` pass.
 - [ ] The three sites are hosted over HTTPS, each at the root of its own origin.
 - [ ] `npm run origins -- production` was run and the result committed and deployed.
+- [ ] Each Worker has its `A2A_SIGNING_KEY` (`npm run a2a-key -- all`).
 - [ ] `npm run conformance:live -- --env production` passes.
 - [ ] `node tools/agentify-website/scripts/check_partner.mjs <partner network URL> --origin <caller origin>` passes for each partner call.
 - [ ] Every "Browser" row above was checked on the hosted sites with a low-limit key.

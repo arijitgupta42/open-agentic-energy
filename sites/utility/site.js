@@ -2,7 +2,7 @@
 //   <script type="module" src="site.js"></script>
 // It is the agentify-website skill's templates/site.js with this site's greeting,
 // dialog words and review details filled in.
-import { A2aPartner } from "./js/a2a-partner.js";
+import { A2aPartner } from "./kits/a2a/a2a-partner.js";
 import { AnswerPath } from "./js/answer-path.js";
 import { BrandLogos } from "./js/brand-logos.js";
 import { ChatBox } from "./js/chat-box.js";

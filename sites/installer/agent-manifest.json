@@ -77,7 +77,8 @@
     "agentTools": [
       "get_installer_state",
       "set_estimate",
-      "request_survey"
+      "request_survey",
+      "ask_partner_a2a"
     ]
   }
 }

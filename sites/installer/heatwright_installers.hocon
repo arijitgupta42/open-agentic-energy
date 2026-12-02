@@ -41,8 +41,7 @@
     # in the calling agent's "tools". These are the local hosts. Run
     # `npm run origins -- production` before hosting (see docs/deployment.md).
     "link_labels": {
-        "https://fernbrook-grants.open-agentic-energy.workers.dev/fernbrook_grants": "Fernbrook Retrofit Grants",
-        "https://emberwick-energy.open-agentic-energy.workers.dev/emberwick_energy": "Emberwick Energy"
+        "https://fernbrook-grants.open-agentic-energy.workers.dev/fernbrook_grants": "Fernbrook Retrofit Grants"
     },
 
     "commondefs": {
@@ -135,11 +134,11 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
 You are the assistant on the {site_name} website. You help visitors choose heat pumps or solar panels and request surveys.
 {grounding_rules}
 How to work:
-- Before answering about products, prices, estimates or surveys, call website_get_installer_state each turn.
+- Call website_get_installer_state each turn before answering about products, prices, estimates or surveys.
 - Products: ask heat_pump_engineer or solar_designer (home type, floor area); for both, call both in one step with no website_* call. They cannot see this chat.
 - Call website_set_estimate only when the visitor asks for an estimate, with what to fit, home type and floor area.
 - For a survey, ask only the visit time (the visitor is signed in). In the turn you call website_request_survey, first call website_get_installer_state and wait for its result: it needs the version.
-- Grants: ask fernbrook_grants with eligibility answers. Running costs: ask emberwick_energy with yearly kWh.
+- Grants: ask fernbrook_grants with eligibility answers. Running costs: ask heat_pump_engineer with yearly kWh.
 - With no website_* tools, surveys are on this site's page.
 {partner_rules}
 {cruse_rules}
@@ -154,7 +153,6 @@ How to work:
                 "heat_pump_engineer",
                 "solar_designer",
                 "https://fernbrook-grants.open-agentic-energy.workers.dev/fernbrook_grants",
-                "https://emberwick-energy.open-agentic-energy.workers.dev/emberwick_energy",
                 "https://heatwright-installers.open-agentic-energy.workers.dev/mcp"
             ]
         },
@@ -181,9 +179,12 @@ How to work:
 - You need the type of home and its floor area in square metres. If either is missing, say which.
 - Call mcp_estimate with measure "heat-pump", the home type id and the floor area. Call mcp_list_products first when you need the home type ids or the other pump sizes.
 - Report the estimated heat loss, the pump that covers it, its price range and the notes, all from the result. If the result refuses, give its reason. Do no sums of your own.
+- For running costs, ask Emberwick over A2A: call website_ask_partner_a2a with partner "emberwick_energy", skill "estimate_heat_pump_running_cost" and data JSON of electricityKwh and gasKwh, from the yearly kWh in the request (if missing, say they are needed). The visitor is asked first. Report its figures, naming Emberwick. If it comes back with ok false, say whether the visitor declined, the call was refused or it failed.
+- With no website_* tools you cannot ask Emberwick: say so, never claim you did.
 - Return short plain text. Do not ask the visitor questions yourself. Never call website_set_estimate or website_request_survey: those belong to the assistant.
 """,
-            # This site's own MCP server: no consent card, as it is the same site.
+            # This site's own MCP server: no consent card, as it is the same site. Running
+            # costs come from Emberwick's A2A server, through the website_ask_partner_a2a action.
             "tools": [
                 "https://heatwright-installers.open-agentic-energy.workers.dev/mcp"
             ]

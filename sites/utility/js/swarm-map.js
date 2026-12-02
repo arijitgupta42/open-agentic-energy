@@ -55,7 +55,7 @@ export class SwarmMap {
     ["heatwright_installers/heatwright_assistant", "heatwright_installers/heat_pump_engineer"],
     ["heatwright_installers/heatwright_assistant", "heatwright_installers/solar_designer"],
     ["heatwright_installers/heatwright_assistant", "fernbrook_grants/fernbrook_assistant"],
-    ["heatwright_installers/heatwright_assistant", "emberwick_energy/emberwick_assistant"],
+    ["heatwright_installers/heat_pump_engineer", "emberwick_energy/emberwick_assistant"],
     ["fernbrook_grants/fernbrook_assistant", "fernbrook_grants/heat_pump_grant_agent"],
     ["fernbrook_grants/fernbrook_assistant", "fernbrook_grants/solar_starter_agent"],
     ["fernbrook_grants/fernbrook_assistant", "fernbrook_grants/warm_walls_agent"],
@@ -64,9 +64,12 @@ export class SwarmMap {
 
   /**
    * Calls made over A2A 1.0, as "caller>called" keys: the called site's own server answers
-   * and none of its agents run in this browser. sites/utility/links.json names them.
+   * and none of its agents run in this browser. Each site's links.json names its own.
    */
-  static A2A = new Set(["emberwick_energy/retrofit_planner>heatwright_installers/heatwright_assistant"]);
+  static A2A = new Set([
+    "emberwick_energy/retrofit_planner>heatwright_installers/heatwright_assistant",
+    "heatwright_installers/heat_pump_engineer>emberwick_energy/emberwick_assistant",
+  ]);
 
   /**
    * Whether a call goes over A2A rather than loading the partner's network here.

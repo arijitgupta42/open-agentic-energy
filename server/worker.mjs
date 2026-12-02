@@ -3,7 +3,7 @@
 // the site's static folder, served by Workers static assets with its _headers file.
 // deploy/cloudflare/<site>.jsonc sets SITE and the ASSETS binding.
 import { A2aServer } from "../kits/a2a/a2a.js";
-import { A2A_SERVERS, SiteA2a } from "./a2a-sites.mjs";
+import { SiteA2a } from "./a2a-sites.mjs";
 import { MCP_PATH, MCP_SERVERS } from "./sites.mjs";
 
 export default {
@@ -18,9 +18,9 @@ export default {
     if (server && url.pathname === MCP_PATH) {
       return server.handle(request);
     }
-    const a2a = A2A_SERVERS[env.SITE];
+    const a2a = SiteA2a.server(env.SITE, env);
     if (a2a && A2aServer.handles(url.pathname)) {
-      return a2a.handle(request, await SiteA2a.key(env));
+      return a2a.handle(request, await SiteA2a.key(env), {env, ip: request.headers.get("CF-Connecting-IP")});
     }
     return env.ASSETS.fetch(request);
   },
