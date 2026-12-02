@@ -1,4 +1,4 @@
-# Open Agentic Energy
+﻿# Open Agentic Energy
 
 Deciding on a heat pump means asking an installer what it costs to fit, a grants body
 what help there is, and your energy supplier what it would cost to run on your tariff.
@@ -29,9 +29,9 @@ three sites. The companies, tariffs, prices and grants are fictional.
    would it cost to fit and to run, and is there a grant?*
 3. Two cards ask before Heatwright and Fernbrook are contacted. Each shows the whole
    request the partner will read. Choose Allow on both.
-4. In about a minute you get the price to fit (£9,200 to £11,200 for an 8 kW pump), the
-   £5,000 heat pump grant and what Fernbrook still needs to know, and the running cost:
-   Heat Pump Saver at £1,617.79 a year, £145.92 less than the cheapest tariff now.
+4. In about a minute you get the price to fit (Â£9,200 to Â£11,200 for an 8 kW pump), the
+   Â£5,000 heat pump grant and what Fernbrook still needs to know, and the running cost:
+   Heat Pump Saver at Â£1,617.79 a year, Â£145.92 less than the cheapest tariff now.
 5. Watch "The swarm at work" beside the chat while the answer is made: a live graph of
    all 11 agents, grouped by site, where the agents and calls working on your message
    light up, with sparks moving along the calls until the answer is done. Point at an
@@ -64,7 +64,7 @@ the account's name. The assistant's forms in the chat offer dropdowns only.
 | Site | On the page | Ask the assistant |
 | --- | --- | --- |
 | Emberwick | See 12 months of usage, compare tariffs, switch tariff | "Which tariff would be cheapest for me?", "Which months did I use the most gas?", "What would a heat pump cost to run?", "Switch me to Fixed 12 Month" |
-| Heatwright | Get an estimate for a heat pump or solar panels, request a free survey | "What heat pump would suit a 95 m² semi?", "Could I have solar panels on a flat?", "Is there a grant?" |
+| Heatwright | Get an estimate for a heat pump or solar panels, request a free survey | "What heat pump would suit a 95 mÂ² semi?", "Could I have solar panels on a flat?", "Is there a grant?" |
 | Fernbrook | Check eligibility for three schemes, start an application | "Is there a grant for a heat pump?", "Could I get help with insulation?" |
 
 A switch, a survey request or an application cannot be undone. The assistant cannot do
@@ -99,9 +99,9 @@ agents change anything on a page; specialists read.
 | Heatwright | `heat_pump_engineer` | Works out the home's heat loss and the pump size and price that cover it. | Heatwright's `estimate` |
 | Heatwright | `solar_designer` | Picks a solar system and price, or says why the home does not suit panels, such as a flat's shared roof. | Heatwright's `estimate` |
 | Fernbrook | `fernbrook_assistant` | Talks to the visitor. Records eligibility answers on the page and starts applications after the dialog. Routes grant questions to the scheme agents with AAOSA, and asks Heatwright what fitting costs. | The page's site actions |
-| Fernbrook | `heat_pump_grant_agent` | Answers for the £5,000 Heat Pump Grant. | Fernbrook's `check_scheme` |
-| Fernbrook | `solar_starter_agent` | Answers for the £1,200 Solar Starter grant. | Fernbrook's `check_scheme` |
-| Fernbrook | `warm_walls_agent` | Answers for the Warm Walls insulation voucher, up to £2,000. | Fernbrook's `check_scheme` |
+| Fernbrook | `heat_pump_grant_agent` | Answers for the Â£5,000 Heat Pump Grant. | Fernbrook's `check_scheme` |
+| Fernbrook | `solar_starter_agent` | Answers for the Â£1,200 Solar Starter grant. | Fernbrook's `check_scheme` |
+| Fernbrook | `warm_walls_agent` | Answers for the Warm Walls insulation voucher, up to Â£2,000. | Fernbrook's `check_scheme` |
 
 Fernbrook's three schemes overlap: a heat pump question can touch both the heat pump
 grant and the insulation voucher. So the front agent uses AAOSA, Neuro SAN's Determine
@@ -139,7 +139,7 @@ knows as a network of agents, and lets another site run that network on request.
 
 ## Compliance with the hackathon rules
 
-**Last checked: 2 December 2026**, on `feat/a2a` (A2A goes live: every site answers A2A 1.0 with a signed Agent Card and receipts, Emberwick and Heatwright ask each other over A2A beside the specification's load-and-run, an extra plain-text skill is built but off until switched on, and the live check covers the A2A server; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
+**Last checked: 2 December 2026**, on `feat/ask-site-on` (A2A goes live: every site answers A2A 1.0 with a signed Agent Card and receipts, Emberwick and Heatwright ask each other over A2A beside the specification's load-and-run, an extra plain-text skill, "Ask <site>", answers from Workers AI within a daily Neuron cap, and the live check covers the A2A server; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
 [official rules](https://cognizant-agenticweb.devpost.com/rules) and
 [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the
 specification as it stood when the submission period opened.
@@ -157,7 +157,7 @@ How it was checked:
   manifests, networks, bridge, each page's Content-Security-Policy, and each site's A2A
   Agent Card, preflight and signed `SendMessage`), all passing.
 - `check_partner.mjs` on all five cross-site calls from their real callers, all passing.
-- `npm test` (435 tests) and `npm run test:e2e` (27 browser workflows), all passing. Four
+- `npm test` (437 tests) and `npm run test:e2e` (27 browser workflows), all passing. Four
   of the workflows also fail on any Content-Security-Policy violation, and check that a
   policy is in force.
 - The browser checks with a live key, recorded on issues #4 to #8, all closed.
@@ -193,8 +193,8 @@ How it was checked:
 | --- | --- | --- |
 | A two-agent network and manifest on an HTTPS host | Met | Emberwick publishes four agents, `agent-manifest.json` and `links.json` on Cloudflare Workers |
 | Runs in a browser on the site's router; BYOK shown | Met | OpenRouter with `openai/gpt-6-luna` by default; any OpenAI-compatible provider that allows browser calls; Anthropic Messages endpoints such as Claude on Azure AI Foundry |
-| An internal agent and a grounded capability | Met | `emberwick_assistant` → `usage_analyst` → MCP `estimate_heat_pump_running_cost` |
-| An exact named network from a second origin, after approval | Met | `retrofit_planner` → `heatwright_installers` and `fernbrook_grants`, each after its own card |
+| An internal agent and a grounded capability | Met | `emberwick_assistant` â†’ `usage_analyst` â†’ MCP `estimate_heat_pump_running_cost` |
+| An exact named network from a second origin, after approval | Met | `retrofit_planner` â†’ `heatwright_installers` and `fernbrook_grants`, each after its own card |
 | The second site never gets the key or changes the router | Met | Checked live in the browser's network log (issue #7), and by browser workflow 5 |
 | Private context absent at the peer | Met | No network declares a private-context allow rule; partners receive only the request text the card showed |
 | Visible errors for an invalid network, a cycle, an over-budget request, a denied origin | Met | The [Safety checks page](https://emberwick-energy.open-agentic-energy.workers.dev/lab/), and browser workflow 8. The page also runs four ledger tamper checks (workflow 26) |
@@ -263,7 +263,7 @@ rules and updates pages again and compare the specification with upstream.
 
 ## Tests
 
-`npm test` runs 435 tests with no LLM. They load the real runtime and page code against a
+`npm test` runs 437 tests with no LLM. They load the real runtime and page code against a
 scripted model, and check the MCP servers against amounts worked out by hand.
 
 `npm run test:e2e` runs 26 user workflows in Chromium with
@@ -333,7 +333,7 @@ Only the browser workflow tests need `npm install` (e2e, a development dependenc
 
 ```shell
 npm run build      # write the published network files
-npm test           # 435 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
+npm test           # 437 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
 npm run test:e2e   # 26 user workflows in a real browser, on a scripted model (docs/development.md)
 npm run check      # generated files, runtime copies and conformance checks
 npm run serve      # serve the three sites, each with its /mcp

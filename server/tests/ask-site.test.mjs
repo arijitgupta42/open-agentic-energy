@@ -181,3 +181,23 @@ test("the model adapter reads the usual reply shapes and estimates tokens when n
   assert.equal(c.content, "ab");
   assert.ok(c.usage.inputTokens > 0 && c.usage.outputTokens > 0, "estimated from the text");
 });
+
+test("the answer drops the page's figures block and chat-box suggestion, which a client cannot use", async () => {
+  fresh();
+  const reply = ["Fixed 12 Month is cheapest.", "", "```openui", "root = Stat(\"x\", 1)", "```", "", "<next>Shall I compare them?</next>"].join("\n");
+  const task = await ask({AI: ai([{choices: [{message: {content: reply}}], usage: {prompt_tokens: 10, completion_tokens: 5}}]), ASK_KV: kv()}, "Which tariff is cheapest?");
+  assert.equal(task.artifacts[0].parts[0].data.answer, "Fixed 12 Month is cheapest.");
+});
+
+test("messages go to Workers AI with their text as plain strings, as it requires", async () => {
+  fresh();
+  const binding = ai([{choices: [{message: {content: "ok"}}], usage: {prompt_tokens: 10, completion_tokens: 1}}]);
+  await new WorkersAiModel(binding, 1000).chat({messages: [
+    {role: "system", content: [{type: "text", text: "You help."}, {type: "text", text: " Briefly."}]},
+    {role: "assistant", content: null, tool_calls: [{id: "c", type: "function", function: {name: "mcp_list_tariffs", arguments: "{}"}}]},
+    {role: "tool", tool_call_id: "c", content: "{}"},
+  ], tools: []});
+  const sent = binding.inputs[0].input.messages;
+  assert.deepEqual(sent.map((message) => message.content), ["You help. Briefly.", "", "{}"]);
+  assert.ok(sent.every((message) => typeof message.content === "string"));
+});

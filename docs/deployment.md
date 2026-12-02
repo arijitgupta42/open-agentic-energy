@@ -54,15 +54,17 @@ Cloudflare Pages read, and `npm run serve` sends the same headers from it.
   Workers redirects a `.html` path to the same path without `.html`, on the same
   origin. Do not run `wrangler pages project create` inside a site folder: it writes a
   `wrangler.jsonc` and an `.assetsignore` there, which would then be published.
-- **The plain-text A2A skill "Ask <site>"** (`ask_site`) is off until the account owner
-  switches it on, and runs only on Cloudflare. It needs Workers AI, which has a free
-  allowance of 10,000 Neurons a day on Workers Free (confirm the plan first). Run
-  `npm run spike-neurons -- <Worker origin>` against a Worker with the `ai` binding to
-  measure what a question costs, then set `ASK_CALL_NEURONS` and `ASK_DAILY_NEURONS` (the
-  default is 80% of the allowance, 8,000). The commented lines in each
-  `deploy/cloudflare/*.jsonc` show the `ai`, KV (the day's count) and Rate Limiting (per
-  address) bindings. Without KV the count is kept in memory per Worker instance, so it can
-  overshoot; without the rate-limit binding a small in-memory window applies.
+- **The plain-text A2A skill "Ask <site>"** (`ask_site`) is on, and runs only on Cloudflare.
+  It uses Workers AI, which has a free allowance of 10,000 Neurons a day on Workers Free (the
+  account is on that plan). Each `deploy/cloudflare/*.jsonc` has the `ai` binding, one KV
+  namespace shared by the three sites for the day's count (the allowance belongs to the
+  account), and a Rate Limiting binding per address. `npm run spike-neurons -- <Worker
+  origin>` measured 190 to 280 Neurons a question (two or three model calls), so
+  `ASK_CALL_NEURONS` is 400 and `ASK_DAILY_NEURONS` 8,000 (80% of the allowance), about 35
+  questions a day. Past that the skill answers from the deterministic skills with a note.
+  Cloudflare's rate limit is approximate: a few more than three questions a minute can pass
+  in a burst. Without the bindings the skill is not offered: the card lists it only where
+  `AI` is bound.
 - **Netlify.** Create three projects from this repository, one per site, each with its
   base or output directory set to `sites/<site>` and no build command. Netlify reads
   `_headers`. This is the route the upstream skill documents.
