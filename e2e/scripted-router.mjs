@@ -219,14 +219,20 @@ const AGENTS = [
     match: (system) => system.includes("You plan home energy upgrades"),
     reply({step, results}) {
       if (step === 0) {
-        // One step, no website_* tool in it, so the runtime runs the three together.
+        // Heatwright is asked over A2A by a site action, which runs in a step of its own.
+        return {calls: [{name: "website_ask_partner_a2a", args: {partner: "heatwright_installers", skill: "estimate", data: JSON.stringify({measure: "heat-pump", homeType: "semi-detached", floorAreaM2: 95})}}]};
+      }
+      if (step === 1) {
+        // Then the other two, in one step with no website_* tool in it: the runtime runs them together.
         return {calls: [
-          {name: "heatwright_installers", args: {request: "Heat pump for a 95 m2 semi-detached house: what to fit and its price?"}},
           {name: "fernbrook_grants", args: {request: "Which grants help pay for a heat pump?"}},
           {name: "usage_analyst", args: {request: "Heat pump running cost for this account."}},
         ]};
       }
-      return {text: [results.heatwright_installers, results.fernbrook_grants, results.usage_analyst].map(answer).join(" | ")};
+      const asked = parse(results.website_ask_partner_a2a);
+      const estimate = find(asked, "estimate");
+      const fit = estimate ? `${estimate.product}, ${estimate.priceRange}` : String(find(asked, "reason") || "Heatwright did not answer.");
+      return {text: [fit, answer(results.fernbrook_grants), answer(results.usage_analyst)].join(" | ")};
     },
   },
   {

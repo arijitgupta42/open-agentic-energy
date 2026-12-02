@@ -66,7 +66,7 @@ export class SwarmGraph {
       const first = SwarmMap.CALLS.findIndex(([caller, callee]) => caller === to && callee === from);
       const back = first !== -1 && first < index;
       const shape = partner ? SwarmGraph.curve(a, b, middle, back) : SwarmGraph.line(a, b);
-      edges.push({key: `${from}>${to}`, from, to, partner, ...shape});
+      edges.push({key: `${from}>${to}`, from, to, partner, a2a: SwarmMap.viaA2a(from, to), ...shape});
     });
     const last = sites[sites.length - 1];
     return {width: SwarmGraph.WIDTH, height: last.y + last.height + top, sites, nodes, edges};
@@ -177,6 +177,19 @@ export class SwarmGraph {
         caller.modelCalls += node.calls || 0;
       } else if ((node.kind === "action" || node.kind === "mcp") && caller) {
         caller[node.kind === "action" ? "actions" : "mcp"].push({name: node.name, args: node.detail || "", status: node.status, why: node.refusal || node.error || ""});
+      } else if (node.kind === "a2a") {
+        // An A2A call: the partner's server answered, so none of its agents ran here. It is
+        // drawn on the call from the caller to the partner's front agent, in its own style.
+        const status = node.status === "running" && !node.consent && !node.answered ? "asking" : node.status;
+        act.sites.set(node.network, {status, consent: node.consent || "", host: node.host || "", ran: false, a2a: true, why: node.refusal || node.error || ""});
+        const front = SwarmMap.front(node.network);
+        if (front && ctx.caller) {
+          const edge = SwarmGraph.edgeRecord(act, ctx.caller, front);
+          edge.status = SwarmGraph.worse(edge.status, status);
+          edge.request = node.quote || edge.request;
+          edge.why = node.consent || node.refusal || node.error || edge.why;
+          edge.a2a = true;
+        }
       } else if (node.kind === "partner") {
         // A partner call with nothing under it yet waits for the visitor's answer on the
         // consent card: nothing has been sent, so it must not look like it is working.
@@ -279,7 +292,7 @@ export class SwarmGraph {
   static edgeRecord(act, from, to) {
     const key = `${from}>${to}`;
     if (!act.edges.has(key)) {
-      act.edges.set(key, {status: "ok", count: 0, modes: [], parallel: 0, request: "", why: ""});
+      act.edges.set(key, {status: "ok", count: 0, modes: [], parallel: 0, request: "", why: "", a2a: false});
     }
     return act.edges.get(key);
   }
@@ -346,6 +359,9 @@ export class SwarmGraph {
     }
     if (site.status === "refused") {
       return /declined/.test(`${site.consent} ${site.why}`) ? "partner · declined" : "partner · stopped";
+    }
+    if (site.a2a && site.status === "ok") {
+      return "partner · answered over A2A";
     }
     if (site.status === "error") {
       return "partner · failed";
@@ -594,7 +610,7 @@ export class SwarmGraph {
     const rows = [];
     const to = SwarmMap.agent(edge.to);
     const title = `${SwarmMap.agent(edge.from).label} → ${edge.partner ? SwarmMap.site(to.network).name : to.label}`;
-    const result = {title, subtitle: edge.partner ? "to another site" : "", rows};
+    const result = {title, subtitle: edge.partner ? (edge.a2a ? "to another site, over A2A" : "to another site") : "", rows};
     const record = act.edges.get(edge.key);
     if (!record) {
       if (edge.partner) {
@@ -613,8 +629,12 @@ export class SwarmGraph {
       rows.push(SwarmGraph.stopped(record.why));
     } else {
       const how = edge.partner ? SwarmGraph.consentWords(record.why) : "";
-      const used = record.count > 1 ? `Used ${record.count === 2 ? "twice" : `${record.count} times`} for this answer` : "Used for this answer";
-      rows.push({label: "", text: how ? `${used} (${how}).` : `${used}.`});
+      if (record.a2a) {
+        rows.push({label: "", text: how ? `Asked over A2A for this answer (${how}). The partner's own server answered.` : "Asked over A2A for this answer. The partner's own server answered."});
+      } else {
+        const used = record.count > 1 ? `Used ${record.count === 2 ? "twice" : `${record.count} times`} for this answer` : "Used for this answer";
+        rows.push({label: "", text: how ? `${used} (${how}).` : `${used}.`});
+      }
     }
     if (record.request) {
       const verb = {asking: "Would send", refused: "Not sent", error: "Tried to send"}[record.status] || (edge.partner ? "Sent" : "Asked");
@@ -761,7 +781,7 @@ export class SwarmGraph {
     }
     for (const edge of plan.edges) {
       const color = SwarmMap.site(plan.nodes.get(edge.from).network).glow;
-      const group = this.svg("g", {class: `swarm-edge${edge.partner ? " swarm-partner" : ""}`, style: `--site: ${color}`, "data-state": "idle"});
+      const group = this.svg("g", {class: `swarm-edge${edge.partner ? " swarm-partner" : ""}${edge.a2a ? " swarm-a2a" : ""}`, style: `--site: ${color}`, "data-state": "idle"});
       group.append(
         this.svg("path", {d: edge.d, class: "swarm-edge-line"}),
         this.svg("polygon", {points: edge.arrow, class: "swarm-edge-arrow"}),
@@ -816,7 +836,7 @@ export class SwarmGraph {
     this.tip.hidden = true;
     this.stage.append(drawing, this.tip);
     const key = this.html("p", "swarm-key");
-    for (const [className, text] of [["swarm-key-used", "worked on the answer"], ["swarm-key-idle", "not needed"], ["swarm-key-partner", "asks you first"]]) {
+    for (const [className, text] of [["swarm-key-used", "worked on the answer"], ["swarm-key-idle", "not needed"], ["swarm-key-partner", "asks you first"], ["swarm-key-a2a", "asks over A2A"]]) {
       key.append(this.html("span", className, text));
     }
     this.root.append(this.chips, this.caption, this.counts, this.stage, key);

@@ -23,7 +23,7 @@ Rules = `rules_digest.md`. Spec = `worldwide_agentic_web_mvp_spec.md`.
 | Publish a two-agent HOCON network and a manifest from an ordinary HTTPS host | `sites/utility`: `emberwick_assistant` and `tariff_advisor` | Auto (two agents). Hosting: `docs/deployment.md` |
 | Load and run it in a browser with the site's default router and model; show the BYOK path if offered | Manifest `llm_router` (OpenRouter, `openai/gpt-6-luna`; the visitor supplies the key) and the settings panel | Browser |
 | Call an internal agent and one grounded capability (MCP or a local site action) | `emberwick_assistant` → `tariff_advisor` → `website_get_account_state` | Browser. Sample query: "Which tariff would be cheapest for me?" |
-| After user approval, load an exact named network from a second origin and run it locally | `emberwick_assistant` → `retrofit_planner` → `heatwright_installers` and `fernbrook_grants`, run at the same time | Browser. Sample query: "I'm thinking about a heat pump for my 95 square metre semi-detached house. What would it cost to fit and to run, and is there a grant?" |
+| After user approval, load an exact named network from a second origin and run it locally | `emberwick_assistant` → `retrofit_planner` → `fernbrook_grants`, loaded and run here, after Heatwright is asked over A2A (an extra beside this check) | Browser. Sample query: "I'm thinking about a heat pump for my 95 square metre semi-detached house. What would it cost to fit and to run, and is there a grant?" |
 | With a user key active, the second site never receives it and cannot change the router | Runtime behaviour (spec section 4) | Browser: Network panel while a partner call runs, or serve the partner with `--log` |
 | Private context is absent at the peer unless a named field is allowed | The runtime passes a partner only the request text. No network here allows a private-context field | Browser, as above |
 | Stop an invalid network, a cycle, an over-budget request and a denied origin with visible errors | Runtime behaviour; `peer_policy.mode` is `closed`. The utility site's Safety checks page (`/lab/`) runs one test network per case on the in-page mock model | Auto (closed policy, validation, `sites/utility/tests/lab.test.mjs`). Browser: open `/lab/` and run each check; no key needed |
@@ -97,8 +97,11 @@ repository's own code. Do not hide them.
   ledger is the only witness to what that partner's agents did; the partner signs
   nothing until the A2A work lands.
 - A2A (an extra beyond the specification) is under way. Every site answers A2A 1.0 with a
-  signed Agent Card and a stateless endpoint (a skill for each read-only MCP tool); no site
-  calls another over A2A yet, and nothing signs a receipt. The screen for personal details
+  signed Agent Card and a stateless endpoint (a skill for each read-only MCP tool).
+  Emberwick asks Heatwright over A2A, after a consent card; Heatwright's agents do not run
+  in the visitor's browser then, and its own server answers. No other site calls over A2A
+  yet, the ledger records only the consent card of an A2A call, and nothing signs a
+  receipt. The screen for personal details
   catches an email address, a phone number and a reference code, not a name. The Worker
   secret `A2A_SIGNING_KEY` must be set on each Worker; without it the card is signed with
   a key made in memory, so its key id changes between restarts.
