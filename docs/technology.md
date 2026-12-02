@@ -101,7 +101,7 @@ visitor ─ page ─ App.page (state + operations) ─ site actions (website_*)
 | Signed Agent Card | Lets a client check the card came from the site | ES256 JWS over RFC 8785 JSON (`a2a-jws.js`); `kid` is an RFC 7638 thumbprint; key set at `/.well-known/jwks.json` |
 | Skills | What a client can ask | One per MCP tool, same schema and same data and rules modules (`server/a2a-sites.mjs`) |
 | `website_ask_partner_a2a` | Lets Emberwick's planner ask Heatwright, and Heatwright's engineer ask Emberwick, over A2A | `A2aPartner` in `kits/a2a/a2a-partner.js`: allowed-peer, 140-character and personal-detail checks, the runtime's consent card, per-message limits, a timeout, and a check of the card's signature before the message is sent |
-| "Ask <site>" skill | Lets an outside client ask a site a plain-text question | `server/ask-site.mjs`: the site's network on the server with the real agent loop, Workers AI `gpt-oss-120b`, MCP tools only, a daily Neuron cap and a per-address rate limit; off until switched on |
+| "Ask <site>" skill | Lets an outside client ask a site a plain-text question | `server/ask-site.mjs`: the site's network on the server with the real agent loop, Workers AI `gpt-oss-120b`, MCP tools only, a daily Neuron cap and a per-address rate limit; on, measured at 190 to 280 Neurons a question |
 | Signed receipts | Prove what a partner answered to which request | `a2a-receipt.js`: a JWS over request and Task digests, checked against the card's key and written to the ledger as an `a2a` block |
 | Signing key | Proves the card's origin | Worker secret `A2A_SIGNING_KEY`; a throwaway made in memory locally |
 | Official A2A JS SDK | Proves real interoperability | Dev dependency only; used in `server/tests/a2a.test.mjs` and `a2a-sites.test.mjs` |

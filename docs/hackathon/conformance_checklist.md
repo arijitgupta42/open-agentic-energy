@@ -102,7 +102,7 @@ repository's own code. Do not hide them.
   card; the partner's agents do not run in the visitor's browser then, and its own server
   answers. Fernbrook and every other link keep the specification's load-and-run. An extra
   plain-text skill (`ask_site`) runs a site's network on a server with Workers AI; it is
-  off until switched on, and uses a model, so its answers are not grounded by the page. Each answer carries a signed receipt, checked against the partner's card key and
+  on, and uses a model, so its answers are not grounded by the page and can be wrong. Each answer carries a signed receipt, checked against the partner's card key and
   kept in the caller's ledger. The key comes from the partner's own card, so a receipt proves
   what that origin answered, not that the origin is honest. The screen for personal details
   catches an email address, a phone number and a reference code, not a name. The Worker
