@@ -13,9 +13,9 @@ against them before you write code, and say which rule or spec section applies.
 
 | Folder | Site (fictional) | Network URL path | Agents | Calls |
 | --- | --- | --- | --- | --- |
-| `sites/utility` | Emberwick Energy: account, usage, tariffs, switching. **The site to submit.** | `/emberwick_energy` | `emberwick_assistant` (front), `tariff_advisor`, `usage_analyst`, `retrofit_planner` | installer, grants (from `retrofit_planner`) |
-| `sites/installer` | Heatwright Home Energy: heat pump and solar estimates, survey requests | `/heatwright_installers` | `heatwright_assistant` (front), `heat_pump_engineer`, `solar_designer` | grants, utility |
-| `sites/grants` | Fernbrook Retrofit Grants: eligibility check, applications | `/fernbrook_grants` | `fernbrook_assistant` (front), `heat_pump_grant_agent`, `solar_starter_agent`, `warm_walls_agent` (AAOSA) | installer (from `fernbrook_assistant`) |
+| `sites/utility` | Emberwick Energy: account, usage, tariffs, switching. **The site to submit.** | `/emberwick_energy` | `emberwick_assistant` (front), `tariff_advisor`, `usage_analyst`, `retrofit_planner` | installer over A2A, grants by load-and-run (from `retrofit_planner`) |
+| `sites/installer` | Heatwright Home Energy: heat pump and solar estimates, survey requests | `/heatwright_installers` | `heatwright_assistant` (front), `heat_pump_engineer`, `solar_designer` | grants by load-and-run, utility over A2A (from `heat_pump_engineer`) |
+| `sites/grants` | Fernbrook Retrofit Grants: eligibility check, applications | `/fernbrook_grants` | `fernbrook_assistant` (front), `heat_pump_grant_agent`, `solar_starter_agent`, `warm_walls_agent` (AAOSA) | installer by load-and-run (from `fernbrook_assistant`) |
 
 Each site is a self-contained static folder: plain HTML, CSS and JavaScript modules, no
 dependencies and no bundler. All data is fictional and lives in page memory. Each site
@@ -34,7 +34,7 @@ Run from the repository root. Node.js 22 or newer.
 | `npm run test:e2e` | Runs the browser workflow tests in `e2e/`, including the chat colour audit on every site in both themes, with e2e, on a scripted router: no key, no model |
 | `npm run check` | Fails when generated files are stale, a runtime or kit copy differs, or a conformance check fails |
 | `npm run serve` | Serves the three sites locally with the headers a host must send, and each site's `/mcp` |
-| `npm run conformance:live` | Fetches the served sites and checks CORS and the bridge |
+| `npm run conformance:live` | Fetches the served sites and checks CORS, the bridge and each A2A server |
 | `npm run origins -- <local\|local-ipv6\|production>` | Rewrites partner origins everywhere from `origins.json`, then builds |
 | `npm run sync-runtime` | Copies `tools/agentify-website/runtime` into each site |
 | `npm run verify-ledger -- <file>` | Checks a downloaded ledger with the same verifier module the page uses |
@@ -62,16 +62,21 @@ production origins and is what is deployed. Every change follows the same path:
 3. **Merge `dev` into `production`.** Run `npm run origins -- production`, `npm test` and
    `node scripts/check-conformance.mjs --production`, commit what the origins step
    changed, then push `production`.
-4. **Deploy** when a site, `runtime/`, `server/` or `deploy/` file changed: the three
-   Workers with `npx.cmd wrangler@4 deploy --config deploy/cloudflare/<site>.jsonc`, then
+4. **Deploy** when a site, `runtime/`, `server/` or `deploy/` file changed. Pushing
+   `production` runs the Deploy workflow, which checks, tests, deploys the three Workers
+   and runs the live check. By hand, only from `production`: the three Workers with
+   `npx.cmd wrangler@4 deploy --config deploy/cloudflare/<site>.jsonc`, then
    `npm run conformance:live -- --env production`. A change to docs only needs no deploy.
+   Check the workflow runs on GitHub after you push.
 
 Do steps 2 to 4 once the branch is finished, as the normal end of a change: they are not
 a separate question to ask each time. Never merge `production` back into `dev`.
 
 The build writes generated files with LF endings, so they can show as modified when only
-their line endings differ. Leave those out of the commit, and stash them before a branch
-switch that would otherwise refuse.
+their line endings differ. Leave those out of the commit, but check first with
+`git diff --ignore-space-at-eol`: a file that differs in content must be committed, or
+CI fails on a stale generated file. Discard the line-ending noise before a branch switch
+that would otherwise refuse.
 
 ## Rules for working in this repository
 
@@ -115,28 +120,6 @@ switch that would otherwise refuse.
    one load-and-run link per site that calls another: A2A never replaces it.
    Two sentences of `partner_rules` differ from the template on purpose (non-personal
    details in the request; a decline is the visitor's choice), so the build warns.
-13. **MCP tools.** A site's MCP tools live in `server/tools/<site>.mjs`, are read-only,
-   take no name, email, phone number or reference, return no visitor's records, and call
-   the site's own data and rules modules. Each front agent lists its own `<origin>/mcp`
-   in `tools` and each manifest its own origin in `allowed_peers`. Put hand-worked
-   amounts in `server/tests/`.
-14. **A2A** (`kits/a2a`, `server/a2a-sites.mjs`). A site's A2A skills mirror its read-only MCP
-    tools: the same schemas, the same data and rules modules, and no other capability. A
-    request carries no credential and no personal detail; the server keeps no task and logs
-    no request content. The plain-text skill `ask_site` is for outside clients only, and runs a
-    site's network with its MCP tools and no partner. Answers are signed: each Task carries a receipt, checked against
-    the key in the partner's own Agent Card, and the caller's ledger holds it. The visitor's key is never sent to an A2A
-    server, and the visitor sees a consent card before each A2A call to another origin.
-    The A2A signing key is a Worker secret, never a file; locally it is a throwaway made in
-    memory. A2A sits beside the specification's load-and-run-locally protocol: it never
-    replaces it where spec section 6 needs it.
-15. **The audit ledger** (`kits/ledger`, copied into every site). Only page code writes it,
-    from what the runtime did: agents get no tool for it, and nothing in an agent's
-    instructions may claim to write it. Model requests and responses are recorded as a
-    digest and a byte size only, never as text, and no request header is read. An export
-    carries digests unless the visitor ticks "include contents". It is tamper-evident,
-    not tamper-proof: say so wherever it is described. Every new event kind needs a
-    verifier test (`kits/ledger/tests/`) before it ships.
 8. **Keys and privacy.** Never put a key, token or personal data in any file, URL,
    prompt, action argument or log. Never ask the user to paste a key into a chat. The
    visitor's key belongs in the runtime's settings panel only. Load no third-party
@@ -152,6 +135,29 @@ switch that would otherwise refuse.
     file on every site: change all three copies together, or not at all.
 12. **Open source.** The repository is Apache 2.0, as the rules require open source.
     Keep `NOTICE` up to date when third-party code is added.
+13. **MCP tools.** A site's MCP tools live in `server/tools/<site>.mjs`, are read-only,
+   take no name, email, phone number or reference, return no visitor's records, and call
+   the site's own data and rules modules. Each front agent lists its own `<origin>/mcp`
+   in `tools` and each manifest its own origin in `allowed_peers`. Put hand-worked
+   amounts in `server/tests/`.
+14. **A2A** (`kits/a2a`, `server/a2a-sites.mjs`). A site's A2A skills mirror its read-only
+    MCP tools: the same schemas, the same data and rules modules, and no other capability.
+    A request carries no credential and no personal detail, and the server keeps no task
+    and logs no request content. Every Task carries a signed receipt, which the caller
+    checks against the key in the partner's own Agent Card and keeps in its ledger. The
+    visitor's key is never sent to an A2A server, and the visitor sees a consent card
+    before each A2A call to another origin. The plain-text skill `ask_site` is for outside
+    clients only: it runs a site's network with its MCP tools and no partner. The signing
+    key is a Worker secret, never a file; locally it is a throwaway made in memory. A2A
+    sits beside the specification's load-and-run-locally protocol and never replaces it
+    where spec section 6 needs it.
+15. **The audit ledger** (`kits/ledger`, copied into every site). Only page code writes it,
+    from what the runtime did: agents get no tool for it, and nothing in an agent's
+    instructions may claim to write it. Model requests and responses are recorded as a
+    digest and a byte size only, never as text, and no request header is read. An export
+    carries digests unless the visitor ticks "include contents". It is tamper-evident,
+    not tamper-proof: say so wherever it is described. Every new event kind needs a
+    verifier test (`kits/ledger/tests/`) before it ships.
 
 ## Layout
 
@@ -160,7 +166,7 @@ CLAUDE.md                     this file
 origins.json                  each site's origin per environment
 kits/ledger, kits/a2a         one source for each shared kit, copied into every site
 server/a2a-sites.mjs          each site's A2A server, built from its MCP tools
-scripts/                      build-all, serve-all, set-origins, sync-runtime, sync-kits, check-conformance
+scripts/                      build-all, serve-all, set-origins, sync-runtime, sync-kits, check-conformance, install-a2a-key, spike-neurons
 server/                       each site's read-only MCP server (/mcp) and the Cloudflare Worker entry
 deploy/cloudflare/            one Worker config per site: static assets plus /mcp
 docs/hackathon/               the rules digest, the specification and the checklist (loaded below)
