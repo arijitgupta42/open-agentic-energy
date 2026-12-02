@@ -2,5 +2,13 @@
   "version": 1,
   "networks": {
     "emberwick_energy": {}
+  },
+  "a2a": {
+    "emberwick_energy": {
+      "heatwright_installers": {
+        "url": "https://heatwright-installers.open-agentic-energy.workers.dev/a2a",
+        "label": "Heatwright Home Energy"
+      }
+    }
   }
 }

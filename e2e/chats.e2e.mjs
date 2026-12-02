@@ -73,8 +73,8 @@ test("11. A visitor keeps several chats, the swarm follows the one on show, and 
   await expect(browser.locator("#ns-msgs .ns-auto-approved")).toHaveCount(2);
   await expect(browser.locator("#ns-msgs")).toContainText("Contacted Heatwright Home Energy automatically");
   await expect(browser.locator("#ns-msgs")).toContainText("Contacted Fernbrook Retrofit Grants automatically");
-  await expect(browser.locator("#swarm-map")).toContainText("3 sites");
-  await browser.locator('.swarm-node[aria-label^="heatwright_assistant,"]').click();
+  await expect(browser.locator("#swarm-map")).toContainText("2 sites");
+  await browser.locator('.swarm-node[aria-label^="fernbrook_assistant,"]').click();
   await expect(browser.locator("#swarm-tip")).toContainText("approved automatically");
   // The key still goes only to the router.
   for (const request of seen.filter((item) => PARTNERS.includes(item.host))) {
@@ -94,7 +94,7 @@ test("11. A visitor keeps several chats, the swarm follows the one on show, and 
   await expect(browser.locator("#ns-msgs .ns-msg.user")).toHaveCount(1);
   await expect(browser.locator("#ns-msgs")).toContainText(SWITCH);
   await expect(browser.locator("#ns-msgs")).not.toContainText("Contacted Heatwright");
-  await expect(browser.locator("#swarm-map")).not.toContainText("3 sites");
+  await expect(browser.locator("#swarm-map")).not.toContainText("2 sites");
   await expect(browser.locator(".swarm-turns")).toBeHidden();
 
   // And forward again to the second chat, with its two answers.

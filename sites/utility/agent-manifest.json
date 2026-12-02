@@ -77,7 +77,8 @@
     "agentTools": [
       "get_account_state",
       "compare_tariff",
-      "switch_tariff"
+      "switch_tariff",
+      "ask_partner_a2a"
     ]
   }
 }

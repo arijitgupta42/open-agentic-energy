@@ -56,9 +56,11 @@ test("23. The ledger records the partners, the consent answers and the model cal
   const rows = browser.locator(".ledger-block");
   await expect(rows.filter({hasText: "consent localhost:8081 allow"})).toHaveCount(1);
   await expect(rows.filter({hasText: "consent localhost:8082 allow"})).toHaveCount(1);
-  await expect(rows.filter({hasText: "remote_call heatwright_installers start"})).toHaveCount(1);
+  // Heatwright is asked over A2A, not loaded, so it has no remote_call: only its consent card.
+  await expect(rows.filter({hasText: "remote_call heatwright_installers start"})).toHaveCount(0);
+  await expect(rows.filter({hasText: "remote_call fernbrook_grants start"})).toHaveCount(1);
   await expect(rows.filter({hasText: "remote_call fernbrook_grants end"})).toHaveCount(1);
-  await expect(rows.filter({hasText: "mcp estimate end"}).first()).toBeVisible();
+  await expect(rows.filter({hasText: "mcp estimate_heat_pump_running_cost end"}).first()).toBeVisible();
   await expect(rows.filter({hasText: "model openrouter.ai end"}).first()).toBeVisible();
   await browser.locator(".ledger-verify").click();
   await expect(browser.locator(".ledger-status")).toContainText("Verified");

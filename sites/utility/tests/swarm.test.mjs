@@ -50,7 +50,7 @@ function partners(entry) {
     .map((ref) => new URL(ref).pathname.split("/").pop());
 }
 
-test("Emberwick: the front agent hands upgrades to retrofit_planner, which asks both partners and usage_analyst", async () => {
+test("Emberwick: the front agent hands upgrades to retrofit_planner, which asks Heatwright over A2A, Fernbrook by loading its network, and usage_analyst", async () => {
   const config = await network("utility");
   assert.deepEqual(config.tools.map((entry) => entry.name), ["emberwick_assistant", "tariff_advisor", "usage_analyst", "retrofit_planner"]);
   const front = agent(config, "emberwick_assistant");
@@ -60,8 +60,11 @@ test("Emberwick: the front agent hands upgrades to retrofit_planner, which asks 
   assert.match(front.instructions, /Never add or subtract figures from different sites/, "Seen live: a grant taken off a fitting price.");
   const planner = agent(config, "retrofit_planner");
   assert.ok(planner.tools.includes("usage_analyst"));
-  assert.deepEqual(partners(planner), ["heatwright_installers", "fernbrook_grants"]);
-  assert.match(planner.instructions, /Call every one it needs in one step, together/);
+  // Heatwright is asked over A2A by a site action, so it is no longer a network in the planner's tools.
+  assert.deepEqual(partners(planner), ["fernbrook_grants"]);
+  assert.match(planner.instructions, /website_ask_partner_a2a with partner "heatwright_installers", skill "estimate"/);
+  assert.match(planner.instructions, /Ask Heatwright first, in a step of its own, with website_ask_partner_a2a/, "A site action runs alone, so it cannot share a step.");
+  assert.match(planner.instructions, /call every other one it needs in one step, together/);
   // runner.js marks website_* actions parallelSafe false: one in the step makes the
   // runtime run every call in it one at a time, as the first live run showed.
   for (const fanOut of [front, planner]) {

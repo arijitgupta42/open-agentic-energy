@@ -157,7 +157,18 @@ test("the map lists exactly the agents and calls the three published networks de
         }
       }
     }
+    // A partner asked over A2A is no network in the agent's tools: links.json names it,
+    // and the agent that asks says so in its instructions.
+    const links = JSON.parse(await read(site, "links.json")).a2a?.[name] || {};
+    for (const partner of Object.keys(links)) {
+      const callers = network.tools.filter((candidate) => candidate.instructions.includes(`partner "${partner}"`));
+      assert.equal(callers.length, 1, `one agent asks ${partner} over A2A`);
+      const call = `${SwarmMap.key(name, callers[0].name)}>${SwarmMap.key(partner, fronts[partner])}`;
+      calls.push(call);
+      assert.ok(SwarmMap.A2A.has(call), `${call} is marked as an A2A call`);
+    }
   }
+  assert.equal(SwarmMap.A2A.size, 1);
   assert.deepEqual(SwarmMap.AGENTS.map((agent) => SwarmMap.key(agent.network, agent.name)).sort(), agents.sort());
   assert.deepEqual(SwarmMap.CALLS.map(([from, to]) => `${from}>${to}`).sort(), calls.sort());
   assert.equal(SwarmMap.AGENTS.length, 11);

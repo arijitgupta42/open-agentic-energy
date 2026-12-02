@@ -2,6 +2,7 @@
 //   <script type="module" src="site.js"></script>
 // It is the agentify-website skill's templates/site.js with this site's greeting,
 // dialog words and review details filled in.
+import { A2aPartner } from "./js/a2a-partner.js";
 import { AnswerPath } from "./js/answer-path.js";
 import { BrandLogos } from "./js/brand-logos.js";
 import { ChatBox } from "./js/chat-box.js";
@@ -150,6 +151,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.wireA2a(booted.engine, booted.trace, siteBase);
       // Without a key the chat cannot answer yet. This is the same test as the
       // runtime's "API key required" badge in runtime/ui.js.
       const needsKey = !booted.engine.mockLLM
@@ -166,6 +168,38 @@ export class AssistantMount {
       status.textContent = "The assistant could not load. You can still use the page directly.";
       console.error("Assistant startup failed", error);
       return null;
+    }
+  }
+
+  /**
+   * Wire the assistant's A2A calls to a partner site (website_ask_partner_a2a). The call
+   * asks through the runtime's own consent hook, so the card, the "always" memory and the
+   * Partner sites menu apply to it as to a partner network. It is an extra: if wiring fails,
+   * the action refuses and the rest of the page works.
+   *
+   * :param engine: The runtime's engine.
+   * :param trace: The runtime's trace.
+   * :param siteBase: This site's base address, where links.json and the manifest are.
+   */
+  static wireA2a(engine, trace, siteBase) {
+    try {
+      // The visitor message now running: a "run" span opens for each one.
+      let turn = null;
+      trace.addEventListener("event", (event) => {
+        if (event.detail?.phase === "start" && event.detail?.kind === "run") {
+          turn = event.detail.id;
+        }
+      });
+      A2aPartner.configure({
+        read: async (name) => (await fetch(new URL(name, siteBase), {credentials: "omit"})).json(),
+        // Looked up at each call, so the ledger's wrapper around fetch sees it.
+        fetch: (...args) => window.fetch(...args),
+        requestConsent: (info) => engine.requestConsent(info),
+        turn: () => turn,
+        note: (fields) => trace.note("a2a", fields),
+      });
+    } catch (error) {
+      console.error("A2A calls to partner sites are off", error);
     }
   }
 
