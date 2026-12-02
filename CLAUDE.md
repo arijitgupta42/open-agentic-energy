@@ -176,6 +176,23 @@ The short form. The full text is in the three files loaded below.
 
 Known gaps to state openly are listed in `docs/hackathon/conformance_checklist.md`.
 
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are GitHub issues on `arijitgupta42/open-agentic-energy`, through the
+`gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, each label named after its role: `needs-triage`, `needs-info`,
+`ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the root, created only when a term or
+decision is settled. See `docs/agents/domain.md`.
+
 ## Hackathon rules and specification
 
 The rules say an entry conforms to the specification as it stood when the submission
