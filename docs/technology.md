@@ -80,10 +80,20 @@ visitor ─ page ─ App.page (state + operations) ─ site actions (website_*)
 | Shared kits (`kits/`) | One source for code every site needs | `npm run sync-kits` copies each kit into every site's `kits/` |
 | Live check (`npm run conformance:live`) | Fetches the hosted sites and checks CORS and the bridge | `scripts/check-conformance.mjs --live` |
 
+## Audit ledger (`kits/ledger`)
+
+| Technology | What it does here | How it is implemented |
+| --- | --- | --- |
+| Hash chain | Makes edits, reordering and removal visible | Each block holds the hash of the one before; SHA-256 over RFC 8785 canonical JSON (`jcs.js`) |
+| ES256 signatures (WebCrypto) | Shows which agent wrote each block | One non-extractable P-256 key per agent plus a runtime key, made on each page load; delegations are countersigned |
+| Merkle root (RFC 6962) | One short value for the whole chat; shows a block cut off the end | `LedgerMerkle` in `ledger-verify.js` |
+| Capture | Records what the runtime did without editing it | Trace listener, action-registry wrapper, consent hook and `fetch` wrapper (`ledger.js`, wired in `site.js`) |
+| A2A Message and Task envelopes | Standard vocabulary for agent-to-agent blocks | Digests only; borrowed shapes, no network binding |
+| Verifier | Checks a chain in the page or from the command line | One module, `ledger-verify.js`, used by the page and `npm run verify-ledger` |
+| Ledger tab (`ledger-view.js`) | Lists blocks, links them to graph nodes, verifies, downloads | Drawn with `textContent` only, linked to the swarm graph by agent name |
+| Tamper checks | Show tampering fail without a key | Safety checks page, in-page mock model, `lab/tamper` |
+
 ## Planned (spec issue #30)
 
-- **Audit ledger** (`kits/ledger`): a signed, hash-chained record of what each agent did,
-  verifiable in the page and from the command line. SHA-256 over RFC 8785 canonical JSON,
-  ES256 signatures through WebCrypto.
 - **A2A 1.0** (`kits/a2a`): a signed Agent Card and a stateless JSON-RPC endpoint on each
   site, added beside the specification's load-and-run-locally peer protocol.

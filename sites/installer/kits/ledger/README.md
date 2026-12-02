@@ -1,7 +1,70 @@
 # Audit-ledger kit
 
-One source for the tamper-evident audit ledger used by every site in this repository.
-`npm run sync-kits` copies this folder to `sites/<site>/kits/ledger/`. Never edit a copy:
-change this folder, then sync. `npm run check` fails when a copy differs.
+A dependency-free, tamper-evident audit ledger for any website that runs agents in the
+browser with the agentic-web runtime. It records what the agents did as a signed hash
+chain, shows it in a tab, and exports it so anyone can check it without trusting the page.
 
-Licensed under Apache 2.0.
+Licensed under the Apache License, Version 2.0. In this repository, `kits/ledger` is the
+one source: `npm run sync-kits` copies it into each site, and `npm run check` fails when a
+copy differs. Never edit a copy.
+
+## What it records
+
+One block per event, in the order the runtime emitted them:
+
+- each agent and tool call, with delegations countersigned by the calling agent;
+- consent decisions (allow, allow always, automatic approval, decline);
+- the visitor's answer to each confirmation, and each site action's start and full receipt;
+- MCP responses in full, and model calls as a SHA-256 digest and a byte size only;
+- partner loads and partner calls, budget, cycle and denied-origin stops;
+- two things the runtime does not report, marked `inferred` with their evidence: a contact
+  allowed by a remembered "always" answer, and an agent that ran out of steps.
+
+Each chat has its own chain. Block 0 lists the runtime's public key. Blocks are hashed
+over RFC 8785 canonical JSON with SHA-256 and signed with ES256 (WebCrypto). A chain has
+an RFC 6962 Merkle root. Digests are salted; the plain values sit beside them and are left
+out of a default export.
+
+## Use it
+
+```js
+import { Ledger } from "./kits/ledger/ledger.js";
+import { LedgerView } from "./kits/ledger/ledger-view.js";
+
+const ledger = Ledger.attach(trace, {origin: location.host, network: "my_network", chatOf: () => chatId});
+ledger.watchActions(engine.actions);   // site-action receipts and confirmations
+ledger.watchFetch(window);             // MCP and model calls; headers are never read
+LedgerView.mount(document.querySelector("#panel"), ledger, () => chatId);
+
+// In your consent hook, once the visitor has answered:
+ledger.observe("consent", {name: peerOrigin, decision: "allow"}, {args: {requestText}});
+```
+
+`trace` is the runtime's `TraceBus`. Attach before the first run. Link `ledger.css`. Only
+page code writes the ledger: never give an agent a tool for it.
+
+## Check it
+
+- In the page: **Verify chain** checks every hash, link, signature, countersignature and
+  the Merkle root, and names the first bad block and why.
+- Download the chat. The file holds digests only unless "include contents" is ticked.
+- Anywhere: `node scripts/verify-ledger.mjs <file>`. The page and the command line import
+  the same module, `ledger-verify.js`.
+
+## What it proves, and what it does not
+
+It proves that no block was edited, reordered, removed or forged after it was written, and
+it lets you check what an agent says it did against what ran. It does not stop hostile
+JavaScript on the page's own origin, which could sign anything. Keys are made on each page
+load, so it says nothing about an earlier visit. It records after the fact and prevents
+nothing.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `jcs.js` | RFC 8785 canonical JSON |
+| `ledger-verify.js` | Hashes, signature checks, Merkle root and the verifier |
+| `ledger.js` | Capture, keys, chains, export |
+| `ledger-view.js`, `ledger.css` | The Ledger tab |
+| `tests/` | Tests through the real runtime in Node; not copied into sites |

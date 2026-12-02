@@ -104,6 +104,48 @@ host (Cloudflare Worker, or scripts/serve-all.mjs locally)
   tools over that site's public data. It imports the page's own data and rules modules,
   so a page, its assistant and its MCP tools give the same answers (CLAUDE.md rule 5).
 
+## The audit ledger
+
+Every site keeps a signed, hash-chained record of what its agents did (`kits/ledger`, one
+source copied into each site; see `technology.md`). It is an extra: the page works if it
+fails to load.
+
+- **Capture.** Page code attaches the ledger at boot, before any run (`site.js`,
+  `mountLedger`). It copies each trace event the moment it is emitted, because the trace's
+  own events can be changed afterwards. It also wraps three public extension points, so
+  the vendored runtime is never edited: the action registry's `execute` (every `website_*`
+  receipt, in full, and the visitor's answer to each confirmation), the page's consent hook
+  (every decision: allow, always, automatic from the Partner sites menu, decline) and
+  `fetch` (MCP responses in full; model calls as a digest and byte size, with request
+  headers never read, so the visitor's key cannot reach the ledger).
+- **Blocks.** Each chat has its own chain. Block 0 is a genesis block that lists the
+  runtime's public key; a runtime-signed "signer" block announces each agent's key before
+  its first block. A block holds its index, the previous block's hash, its kind, its
+  signer (origin, network, agent), span ids, times and salted digests of its arguments and
+  results. The plain values and salts sit beside the hashed part and are left out of a
+  default export.
+- **Hashing and signing.** SHA-256 over RFC 8785 (JCS) canonical JSON. ES256 (P-256)
+  through WebCrypto, one non-extractable key per agent plus a runtime key, all made again
+  on every page load. A delegation's start is signed by the runtime and countersigned by
+  the calling agent; its end is signed by the called agent. Each chain has an RFC 6962
+  Merkle root, which also shows a block cut off the end.
+- **A2A vocabulary.** Delegations and partner calls on the specification's path carry an
+  A2A 1.0 Message and Task envelope (contextId is the chat, taskId is the span, the answer
+  is an Artifact, digests only). A2A defines no binding for calls inside a tab, so the
+  ledger claims nothing more.
+- **Inferred blocks.** The runtime does not report a contact allowed by a remembered
+  "always" answer, nor an agent that ran out of steps. The page deduces both and marks
+  them "inferred", with their evidence.
+- **Checking.** The Ledger tab in "The swarm at work" lists the blocks, links them to
+  graph nodes both ways and verifies the chain. A download holds the chain, its keys and
+  the Merkle root; `npm run verify-ledger -- <file>` checks it with the same module
+  (`kits/ledger/ledger-verify.js`). The Safety checks page shows four tamper checks fail.
+- **Threat model.** It detects an edit, reordering, removal or forgery made after a block
+  was written, and the gap between what an agent says it did and what ran. It does not stop
+  hostile JavaScript on the site's own origin, which could sign anything; the
+  Content-Security-Policy and data-only partner networks keep that risk small. The keys live
+  only in page memory, so a ledger proves nothing about a previous visit.
+
 ## Sites, agents and actions
 
 | Site | Agents | `read` | `write` (undoable) | `irreversible` (confirmed) |

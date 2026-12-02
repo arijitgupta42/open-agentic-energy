@@ -85,6 +85,19 @@ repository's own code. Do not hide them.
   The grounding rules say facts come only from tool results, and the page does not check
   them against the tool results.
 - Everything in each `.network.json`, including instructions, is public.
+- The audit ledger (an extra beyond the specification) is tamper-evident, not
+  tamper-proof. It cannot stop hostile JavaScript on the site's own origin, which could
+  sign anything, and its keys are made on each page load, so it proves nothing about an
+  earlier visit. It records after the fact and prevents nothing.
+- The ledger can only infer two things, and marks them "inferred" with their evidence: a
+  partner contact allowed by a remembered "always" answer (the runtime shows no card and
+  reports nothing), and an agent that ran out of steps (the runtime ends it with no
+  answer and reports nothing).
+- A partner network that runs in the caller's tab is recorded by the caller. The caller's
+  ledger is the only witness to what that partner's agents did; the partner signs
+  nothing until the A2A work lands.
+- A default ledger export holds digests only. An export with contents holds the plain
+  values, which can include the visitor's account details.
 
 ## Before submitting
 
