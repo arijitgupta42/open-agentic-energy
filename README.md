@@ -139,7 +139,7 @@ knows as a network of agents, and lets another site run that network on request.
 
 ## Compliance with the hackathon rules
 
-**Last checked: 2 December 2026**, on `feat/a2a-emberwick-asks` (Emberwick's retrofit planner asks Heatwright over A2A 1.0 with the new `website_ask_partner_a2a` action, after the runtime's consent card, with the one-per-partner, four-per-message limits, a timeout and a check of the partner's signed Agent Card; Fernbrook is still loaded and run in the browser; no row changes, the "load an exact named network from a second origin" check is still shown by Fernbrook), on `production` after `feat/a2a-all-sites` (every site answers A2A 1.0 with a skill for each MCP tool, a skill list for plain text, requests holding an email address, phone number or reference code rejected, and bodies over 16 KB refused; beside the specification's peer protocol; no row changes), on `production` after `feat/a2a-tracer` (Heatwright answers A2A 1.0: a signed Agent Card and a stateless JSON-RPC endpoint; deployed with the Worker secret `A2A_SIGNING_KEY`), and on `production` after `feat/audit-ledger` (a tamper-evident audit ledger on every site, with a Ledger tab, a download and `npm run verify-ledger`, and four tamper checks on the Safety checks page; no row changes, the ledger is an extra beyond the specification and its limits are listed in "Met only in part"), `feat/shared-kits` (one source for each shared kit, copied into every site and checked for drift; no row affected), `docs/agent-skills` (where issues, triage labels and domain docs live for the agent skills; docs only, no row affected), `fix/button-halo` (buttons keep a crisp label; no row affected), `fix/prose-on-glass` (a soft halo behind prose on the glass and the assistant's notes closer to the ink, on all three sites; no row affected), `fix/thin-text-weight` (the small, quiet text a little heavier and brighter on all three sites; no row affected), `feat/fluted-glass-ground` (a fluted-glass page ground and heavier text on all three sites, no box behind the hero panel; no row affected), `fix/chat-hold-last-message` (chat scroll), `fix/scroll-hidden-status`, `fix/phone-question-box` (phone question box), `fix/phone-settings-scroll` (phone Settings scroll, tab bar), following `feat/shared-kits` (one source for each shared kit, copied into every site and checked for drift; no row affected), the C-style redesign of all three sites, against the
+**Last checked: 2 December 2026**, on `feat/a2a-receipts` (every A2A answer carries a signed receipt, checked against the key in the partner's own Agent Card and written to the caller's ledger; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
 [official rules](https://cognizant-agenticweb.devpost.com/rules) and
 [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the
 specification as it stood when the submission period opened.
@@ -156,7 +156,7 @@ How it was checked:
 - `npm run conformance:live -- --env production`: 72 checks on the hosted sites (CORS,
   manifests, networks, bridge, each page's Content-Security-Policy), all passing.
 - `check_partner.mjs` on all five cross-site calls from their real callers, all passing.
-- `npm test` (404 tests) and `npm run test:e2e` (26 browser workflows), all passing. Four
+- `npm test` (417 tests) and `npm run test:e2e` (26 browser workflows), all passing. Four
   of the workflows also fail on any Content-Security-Policy violation, and check that a
   policy is in force.
 - The browser checks with a live key, recorded on issues #4 to #8, all closed.
@@ -262,7 +262,7 @@ rules and updates pages again and compare the specification with upstream.
 
 ## Tests
 
-`npm test` runs 404 tests with no LLM. They load the real runtime and page code against a
+`npm test` runs 417 tests with no LLM. They load the real runtime and page code against a
 scripted model, and check the MCP servers against amounts worked out by hand.
 
 `npm run test:e2e` runs 26 user workflows in Chromium with
@@ -332,7 +332,7 @@ Only the browser workflow tests need `npm install` (e2e, a development dependenc
 
 ```shell
 npm run build      # write the published network files
-npm test           # 404 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
+npm test           # 417 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
 npm run test:e2e   # 26 user workflows in a real browser, on a scripted model (docs/development.md)
 npm run check      # generated files, runtime copies and conformance checks
 npm run serve      # serve the three sites, each with its /mcp

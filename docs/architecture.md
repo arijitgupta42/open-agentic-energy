@@ -169,6 +169,13 @@ the specification's peer protocol and replaces nothing.
   task with the reason and runs nothing. Skill schemas have no personal field and refuse
   extra ones. The screen cannot recognise a name. A body over 16 KB gets HTTP 413, read
   as a stream so a huge body is never held, and nothing about a request is logged.
+- **Receipts.** Every Task carries a receipt in its metadata: a JWS, signed with the card's
+  key, over the digests of the request and the Task (`kits/a2a/a2a-receipt.js`). The card
+  lists the extension as not required. The caller checks the card, then the receipt against
+  the key in that card; a bad receipt or a different key fails, and the answer is not
+  passed on. Each call is written to the caller's ledger as an `a2a` block: the request,
+  Task and receipt as digests, the partner's key and thumbprint, and each result. The
+  verifier checks the receipt again from an export with contents.
 - **Where it runs.** In the Cloudflare Worker (`server/worker.mjs`) and under
   `npm run serve` (`scripts/serve-all.mjs`). The signing key is the Worker secret
   `A2A_SIGNING_KEY` (a private JWK); without one, as locally, a throwaway key is made in

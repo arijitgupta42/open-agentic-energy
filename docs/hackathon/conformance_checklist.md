@@ -95,13 +95,14 @@ repository's own code. Do not hide them.
   answer and reports nothing).
 - A partner network that runs in the caller's tab is recorded by the caller. The caller's
   ledger is the only witness to what that partner's agents did; the partner signs
-  nothing until the A2A work lands.
+  nothing. A partner asked over A2A signs a receipt for each answer.
 - A2A (an extra beyond the specification) is under way. Every site answers A2A 1.0 with a
   signed Agent Card and a stateless endpoint (a skill for each read-only MCP tool).
   Emberwick asks Heatwright over A2A, after a consent card; Heatwright's agents do not run
   in the visitor's browser then, and its own server answers. No other site calls over A2A
-  yet, the ledger records only the consent card of an A2A call, and nothing signs a
-  receipt. The screen for personal details
+  yet. Each answer carries a signed receipt, checked against the partner's card key and
+  kept in the caller's ledger. The key comes from the partner's own card, so a receipt proves
+  what that origin answered, not that the origin is honest. The screen for personal details
   catches an email address, a phone number and a reference code, not a name. The Worker
   secret `A2A_SIGNING_KEY` must be set on each Worker; without it the card is signed with
   a key made in memory, so its key id changes between restarts.

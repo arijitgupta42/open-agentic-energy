@@ -7,7 +7,7 @@ import http from "node:http";
 import test from "node:test";
 import { Role } from "@a2a-js/sdk";
 import { ClientFactory } from "@a2a-js/sdk/client";
-import { A2aJws } from "../../kits/a2a/a2a.js";
+import { A2aJws, A2aReceipt } from "../../kits/a2a/a2a.js";
 import { MCP_SERVERS } from "../sites.mjs";
 import worker from "../worker.mjs";
 
@@ -54,7 +54,7 @@ test("the Agent Card is A2A 1.0, signed with ES256, and the signature verifies a
   const card = await response.json();
   assert.equal(card.name, "Heatwright Home Energy");
   assert.deepEqual(card.supportedInterfaces[0], {url: `${ORIGIN}/a2a`, protocolBinding: "JSONRPC", protocolVersion: "1.0"});
-  assert.deepEqual(card.capabilities, {streaming: false, pushNotifications: false, extendedAgentCard: false});
+  assert.deepEqual(card.capabilities, {streaming: false, pushNotifications: false, extendedAgentCard: false, extensions: [{uri: A2aReceipt.URI, description: A2aReceipt.DECLARATION.description, required: false}]});
   assert.deepEqual(card.skills.map((skill) => skill.id), ["list_products", "estimate"]);
   assert.match(card.description, /Tasks are not retained/);
   const header = JSON.parse(new TextDecoder().decode(A2aJws.decode(card.signatures[0].protected)));
