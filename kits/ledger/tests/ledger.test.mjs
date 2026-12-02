@@ -70,7 +70,9 @@ test("a real turn gives a chain that matches its agent and tool spans, in order,
   // The same spans, from the trace itself: the ledger holds one start and one end each.
   const spans = trace.events.filter((event) => (event.kind === "agent" || event.kind === "tool") && event.phase === "start");
   assert.equal(spans.length, 3);
-  assert.deepEqual(await ledger.verify(1), {ok: true, count: blocks.length});
+  const outcome = await ledger.verify(1);
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.count, blocks.length);
 });
 
 test("each agent signs its own blocks, announced by the runtime before its first block", async () => {
@@ -83,7 +85,10 @@ test("each agent signs its own blocks, announced by the runtime before its first
   }
   assert.equal(blocks.find((block) => block.name === "front" && block.phase === "start").signer.agent, "front");
   assert.equal(blocks.find((block) => block.kind === "agent" && block.name === "helper").signer.agent, "helper");
-  assert.equal(blocks.find((block) => block.kind === "tool" && block.phase === "start").signer.agent, "front", "A tool call is signed by the agent that made it.");
+  const delegation = blocks.find((block) => block.kind === "tool" && block.phase === "start");
+  assert.equal(delegation.signer.agent, "runtime", "The runtime signs the start of a delegation.");
+  assert.equal(delegation.countersigner.agent, "front", "The calling agent countersigns it.");
+  assert.equal(blocks.find((block) => block.kind === "tool" && block.phase === "end").signer.agent, "helper", "The called agent signs the result.");
 });
 
 test("arguments and results are digested, with the plain values and salts beside them", async () => {

@@ -18,7 +18,8 @@
     "conformance:live": "node scripts/check-conformance.mjs --live",
     "origins": "node scripts/set-origins.mjs",
     "sync-runtime": "node scripts/sync-runtime.mjs",
-    "sync-kits": "node scripts/sync-kits.mjs"
+    "sync-kits": "node scripts/sync-kits.mjs",
+    "verify-ledger": "node scripts/verify-ledger.mjs"
   },
   "devDependencies": {
     "@e2e-dev/web": "0.16.0",

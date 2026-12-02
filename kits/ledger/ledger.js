@@ -15,9 +15,9 @@
 //   ledger.blocks(chatId);                // the chain, genesis first
 //   await ledger.verify(chatId);          // {ok, index, reason}
 import { Jcs } from "./jcs.js";
-import { LedgerCrypto, LedgerVerifier } from "./ledger-verify.js";
+import { LedgerCrypto, LedgerMerkle, LedgerVerifier } from "./ledger-verify.js";
 
-export { Jcs, LedgerCrypto, LedgerVerifier };
+export { Jcs, LedgerCrypto, LedgerMerkle, LedgerVerifier };
 
 /**
  * Writes ledger chains from a runtime's trace events.
@@ -25,6 +25,9 @@ export { Jcs, LedgerCrypto, LedgerVerifier };
 export class Ledger {
   /** The span kinds that become blocks. Others are added by later work. */
   static SPANS = new Set(["agent", "tool", "remote_fetch", "remote_call"]);
+
+  /** The A2A extension URI that marks a partner call run by fetching the network and running it here. */
+  static FETCH_AND_RUN = "https://github.com/arijitgupta42/open-agentic-energy/extensions/fetch-and-run-locally/v1";
 
   /** Runtime notes that record a stop: a budget, depth or cycle limit. */
   static STOPS = new Set(["composition_limit", "composition_skip"]);
@@ -54,6 +57,7 @@ export class Ledger {
     this.keys = new Map();
     this.spanChat = new Map();
     this.spanSigner = new Map();
+    this.callee = new Map();
     this.queue = Promise.resolve();
     // Origins the visitor allowed "always", and contacts the visitor was asked about.
     this.always = new Set();
@@ -166,6 +170,8 @@ export class Ledger {
     let signer;
     let name;
     let plain;
+    let counter = null;
+    let delegation = false;
     if (event.kind === "agent") {
       signer = this.spanSigner.get(event.id) || {origin: event.origin, network: event.network, agent: event.agent};
       this.spanSigner.set(event.id, signer);
@@ -182,6 +188,15 @@ export class Ledger {
     } else {
       signer = this.spanSigner.get(event.parent) || this.runtime;
       name = event.tool;
+      if (event.toolKind === "agent" && signer !== this.runtime) {
+        // A delegation: the runtime signs the start, the calling agent countersigns it,
+        // and the called agent signs the result.
+        const callee = this.callee.get(event.id) || {origin: signer.origin, network: signer.network, agent: event.tool};
+        this.callee.set(event.id, callee);
+        delegation = true;
+        counter = start ? signer : null;
+        signer = start ? this.runtime : callee;
+      }
       plain = start
         ? {args: event.args ?? null}
         : {result: {status: event.status, error: event.error ?? null, resultPreview: event.resultPreview ?? null}};
@@ -209,7 +224,10 @@ export class Ledger {
     const field = start ? "args" : "result";
     const salt = Ledger.salt();
     fields[`${field}Digest`] = await LedgerCrypto.digest(plain[field], salt);
-    await this.append(chat, fields, signer, {...plain, [`${field}Salt`]: salt});
+    if (delegation || event.kind === "remote_call") {
+      fields.a2a = Ledger.envelope(chat, event, fields[`${field}Digest`], field);
+    }
+    await this.append(chat, fields, signer, {...plain, [`${field}Salt`]: salt}, counter);
   }
 
   /**
@@ -399,6 +417,34 @@ export class Ledger {
   }
 
   /**
+   * Describe a call between agents in the A2A 1.0 vocabulary. A2A defines no binding for
+   * calls inside a browser tab, so this only borrows its Message and Task shapes: the
+   * contextId is the chat, the taskId is the span, the state is the task's final state, and
+   * the answer is an Artifact. Texts are never copied here, only their digests.
+   *
+   * :param chat: The chat's id.
+   * :param event: The trace event.
+   * :param digest: The digest of the request (a start) or of the answer (an end).
+   * :param field: "args" for a start block, "result" for an end block.
+   * :return: {message, task} for a start, {task} for an end, with extensions for a partner call.
+   */
+  static envelope(chat, event, digest, field) {
+    const task = {id: event.id, contextId: chat, status: {state: "TASK_STATE_WORKING"}};
+    const envelope = {};
+    if (field === "args") {
+      envelope.message = {messageId: `${event.id}:request`, contextId: chat, taskId: event.id, role: "ROLE_USER", parts: [{metadata: {sha256Salted: digest}}]};
+    } else {
+      task.status.state = event.status === "ok" ? "TASK_STATE_COMPLETED" : "TASK_STATE_FAILED";
+      task.artifacts = [{artifactId: `${event.id}:answer`, parts: [{metadata: {sha256Salted: digest}}]}];
+    }
+    envelope.task = task;
+    if (event.kind === "remote_call") {
+      envelope.extensions = [Ledger.FETCH_AND_RUN];
+    }
+    return envelope;
+  }
+
+  /**
    * Make a random salt.
    *
    * :return: 16 random bytes as hex.
@@ -448,16 +494,22 @@ export class Ledger {
    * :param fields: The block's own fields.
    * :param signer: {origin, network, agent}.
    * :param plain: The plain values and salts, kept beside the hashed part.
+   * :param counter: The agent that countersigns the block, or null.
    * :return: The block.
    */
-  async append(chat, fields, signer, plain) {
+  async append(chat, fields, signer, plain, counter = null) {
     const chain = await this.chainFor(chat);
-    const key = await this.keyFor(signer);
-    if (!chain.known.has(key.id)) {
-      await this.write(chain, chat, {kind: "signer", at: fields.at, key: {...signer, jwk: key.jwk}}, this.runtime);
-      chain.known.add(key.id);
+    for (const who of [signer, counter]) {
+      if (!who) {
+        continue;
+      }
+      const key = await this.keyFor(who);
+      if (!chain.known.has(key.id)) {
+        await this.write(chain, chat, {kind: "signer", at: fields.at, key: {...who, jwk: key.jwk}}, this.runtime);
+        chain.known.add(key.id);
+      }
     }
-    return this.write(chain, chat, fields, signer, plain);
+    return this.write(chain, chat, fields, signer, plain, counter);
   }
 
   /**
@@ -470,7 +522,7 @@ export class Ledger {
    * :param plain: The plain values kept beside the hashed part, or undefined.
    * :return: The block.
    */
-  async write(chain, chat, fields, signer, plain) {
+  async write(chain, chat, fields, signer, plain, counter = null) {
     const index = chain.blocks.length;
     const core = {
       v: 1,
@@ -480,15 +532,43 @@ export class Ledger {
       signer: {origin: signer.origin, network: signer.network, agent: signer.agent},
       ...fields,
     };
+    if (counter) {
+      core.countersigner = {origin: counter.origin, network: counter.network, agent: counter.agent};
+    }
     const hash = await LedgerCrypto.sha256Hex(Jcs.canonicalize(core));
-    const key = await this.keyFor(signer);
-    const raw = await crypto.subtle.sign({name: "ECDSA", hash: "SHA-256"}, key.privateKey, new TextEncoder().encode(hash));
-    const block = {...core, hash, sig: LedgerCrypto.toBase64Url(new Uint8Array(raw))};
+    const block = {...core, hash, sig: await this.sign(signer, hash)};
+    if (counter) {
+      block.countersig = await this.sign(counter, hash);
+    }
     if (plain) {
       block.plain = plain;
     }
     chain.blocks.push(block);
+    chain.root = await LedgerMerkle.root(chain.blocks.map((entry) => entry.hash));
     return block;
+  }
+
+  /**
+   * Sign a block's hash with a signer's key.
+   *
+   * :param signer: {origin, network, agent}.
+   * :param hash: The block's hash.
+   * :return: The signature, base64url.
+   */
+  async sign(signer, hash) {
+    const key = await this.keyFor(signer);
+    const raw = await crypto.subtle.sign({name: "ECDSA", hash: "SHA-256"}, key.privateKey, new TextEncoder().encode(hash));
+    return LedgerCrypto.toBase64Url(new Uint8Array(raw));
+  }
+
+  /**
+   * The Merkle root the ledger kept for a chat.
+   *
+   * :param chat: The chat's id.
+   * :return: The root as hex, or null before the chat has a chain.
+   */
+  root(chat) {
+    return this.chains.get(String(chat))?.root ?? null;
   }
 
   /**
@@ -502,6 +582,25 @@ export class Ledger {
   }
 
   /**
+   * Export a chat's chain for keeping or for checking elsewhere. By default it holds
+   * digests only: no argument or result value. With contents, each block also carries the
+   * plain values and salts, which can include the visitor's details.
+   *
+   * :param chat: The chat's id.
+   * :param options: {contents: true} to include the plain values.
+   * :return: A JSON-ready object that LedgerVerifier.verifyExport() accepts.
+   */
+  export(chat, {contents = false} = {}) {
+    const blocks = this.blocks(chat).map((block) => {
+      if (!contents) {
+        delete block.plain;
+      }
+      return block;
+    });
+    return {format: LedgerVerifier.FORMAT, version: 1, chat: String(chat), exportedAt: new Date().toISOString(), includesContents: contents, root: this.root(chat), blocks};
+  }
+
+  /**
    * Check a chat's chain.
    *
    * :param chat: The chat's id.
@@ -509,6 +608,6 @@ export class Ledger {
    */
   async verify(chat) {
     await this.settled();
-    return LedgerVerifier.verify(this.blocks(chat));
+    return LedgerVerifier.verify(this.blocks(chat), {root: this.root(chat)});
   }
 }

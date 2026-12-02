@@ -8,6 +8,12 @@
  * The Ledger tab inside a panel.
  */
 export class LedgerView {
+  /** What the ledger proves, and what it does not. Shown in the tab. */
+  static PROVES = "What this proves: a block cannot be edited, reordered, removed or forged after it was written without Verify failing, and what an agent says it did can be checked against what actually ran.";
+
+  /** What the ledger cannot do. */
+  static LIMITS = "What it does not do: it cannot stop hostile code running on this site's own origin, which could sign anything. It records after the fact; it does not prevent anything.";
+
   /**
    * Add the tab to a panel. The panel keeps its heading (its first child); its other
    * children are hidden while the Ledger tab is on show.
@@ -30,6 +36,7 @@ export class LedgerView {
     this.ledger = ledger;
     this.chatOf = chatOf;
     this.result = null;
+    this.agent = null;
   }
 
   /**
@@ -65,6 +72,8 @@ export class LedgerView {
       tabs.append(tab);
       this.tabs[id] = tab;
     }
+    const help = this.make("p", "ledger-help");
+    help.append(this.make("span", "ledger-proves", LedgerView.PROVES), " ", this.make("span", "ledger-limits", LedgerView.LIMITS));
     const pane = this.make("div", "ledger-pane");
     pane.id = "ledger-pane";
     pane.setAttribute("role", "tabpanel");
@@ -72,12 +81,22 @@ export class LedgerView {
     this.verifyButton = this.make("button", "ledger-verify", "Verify chain");
     this.verifyButton.type = "button";
     this.verifyButton.addEventListener("click", () => this.verify());
+    this.root = this.make("code", "ledger-root");
+    this.root.title = "The Merkle root: one short value that summarises every block of this chat.";
     this.status = this.make("p", "ledger-status");
     this.status.setAttribute("role", "status");
-    bar.append(this.verifyButton, this.status);
+    this.downloadButton = this.make("button", "ledger-download", "Download ledger");
+    this.downloadButton.type = "button";
+    this.downloadButton.addEventListener("click", () => this.download());
+    const label = this.make("label", "ledger-contents");
+    this.contents = this.make("input", "ledger-contents-box");
+    this.contents.type = "checkbox";
+    label.append(this.contents, " include contents");
+    label.title = "By default the file holds digests only. Ticking this adds the plain values, which can include your account details.";
+    bar.append(this.verifyButton, this.downloadButton, label, this.root, this.status);
     this.list = this.make("ol", "ledger-blocks");
     this.list.setAttribute("aria-label", "Ledger blocks of this chat");
-    pane.append(bar, this.list);
+    pane.append(help, bar, this.list);
     const heading = this.panel.firstElementChild;
     if (heading) {
       heading.after(tabs);
@@ -86,6 +105,14 @@ export class LedgerView {
     }
     this.panel.append(pane);
     this.pane = pane;
+    // A click on a node of the swarm graph selects that agent here (capture, so the
+    // graph's own tooltip and pinning still run).
+    this.panel.addEventListener("click", (event) => {
+      const node = event.target?.closest?.(".swarm-node");
+      if (node) {
+        this.select((node.getAttribute("aria-label") || "").split(",")[0], true);
+      }
+    }, true);
     this.show("graph");
   }
 
@@ -102,6 +129,7 @@ export class LedgerView {
     }
     if (id === "ledger") {
       this.refresh();
+      this.mark();
     }
   }
 
@@ -125,6 +153,8 @@ export class LedgerView {
       this.shownChat = chat;
     }
     const blocks = this.ledger.blocks(chat);
+    const root = this.ledger.root(chat);
+    this.root.textContent = root ? `Merkle root ${root.slice(0, 12)}` : "";
     this.list.replaceChildren();
     if (blocks.length === 0) {
       this.list.append(this.make("li", "ledger-empty", "Nothing is recorded in this chat yet. Ask the assistant something and each agent and tool call is added here."));
@@ -140,6 +170,20 @@ export class LedgerView {
       const what = LedgerView.describe(block);
       const signer = block.signer.agent;
       row.append(this.make("span", "ledger-index", String(block.index)), this.make("span", "ledger-signer", signer), this.make("span", "ledger-kind", what), this.make("code", "ledger-hash", block.hash.slice(0, 8)));
+      const owner = LedgerView.agentOf(block);
+      if (owner) {
+        row.tabIndex = 0;
+        row.addEventListener("click", () => this.select(owner, false));
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            this.select(owner, false);
+          }
+        });
+        if (owner === this.agent && LedgerView.belongs(block, owner)) {
+          row.dataset.active = "yes";
+        }
+      }
       const open = block.phase === "start" && !ended.has(block.span);
       const mark = this.make("span", "ledger-mark", open && (!this.result || this.result.ok) ? "open" : this.markFor(block.index));
       if (open) {
@@ -175,6 +219,67 @@ export class LedgerView {
   }
 
   /**
+   * The agent a block is about, for linking it to the graph.
+   *
+   * :param block: A block.
+   * :return: An agent name, or "" for a block no agent is behind (consent, stops, partner spans).
+   */
+  static agentOf(block) {
+    if (block.kind === "agent") {
+      return block.name;
+    }
+    if (block.kind === "tool") {
+      return block.countersigner?.agent || (block.signer.agent !== "runtime" ? block.signer.agent : "");
+    }
+    return "";
+  }
+
+  /**
+   * Say whether a block belongs to an agent's node: the agent's own spans, the calls it made
+   * and the delegations it countersigned.
+   *
+   * :param block: A block.
+   * :param agent: The agent's name.
+   * :return: True when the block is one of that node's.
+   */
+  static belongs(block, agent) {
+    if (block.kind === "agent") {
+      return block.name === agent;
+    }
+    return block.kind === "tool" && (block.signer.agent === agent || block.countersigner?.agent === agent);
+  }
+
+  /**
+   * Select an agent: highlight its blocks here and its node in the graph.
+   *
+   * :param agent: The agent's name.
+   * :param fromGraph: True when the visitor clicked the node, which toggles the selection.
+   */
+  select(agent, fromGraph) {
+    this.agent = fromGraph && this.agent === agent ? null : agent;
+    this.mark();
+    if (!this.pane.hidden) {
+      this.refresh();
+    }
+  }
+
+  /**
+   * Mark the selected agent's node in the graph, and say how many blocks it has.
+   */
+  mark() {
+    for (const node of this.panel.querySelectorAll(".swarm-node")) {
+      const name = (node.getAttribute("aria-label") || "").split(",")[0];
+      if (this.agent && name === this.agent) {
+        node.setAttribute("data-linked", "yes");
+      } else {
+        node.removeAttribute("data-linked");
+      }
+    }
+    const count = this.agent ? this.ledger.blocks(this.chatOf()).filter((block) => LedgerView.belongs(block, this.agent)).length : 0;
+    this.status.textContent = this.agent ? `${this.agent}: ${count} block${count === 1 ? "" : "s"} highlighted, and its node is marked in the graph.` : "";
+  }
+
+  /**
    * The verified mark for a block after the last verification.
    *
    * :param index: The block's index.
@@ -188,6 +293,25 @@ export class LedgerView {
       return "✓";
     }
     return index < this.result.index ? "✓" : index === this.result.index ? "✗" : "–";
+  }
+
+  /**
+   * Download the chat on show as a JSON file. The file holds digests only unless the box
+   * "include contents" is ticked.
+   */
+  download() {
+    const exported = this.ledger.export(this.chatOf(), {contents: this.contents.checked});
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exported, null, 2)], {type: "application/json"}));
+    const link = this.make("a", "ledger-link");
+    link.href = url;
+    link.download = `ledger-chat-${exported.chat}.json`;
+    this.panel.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.status.textContent = exported.includesContents
+      ? "Downloaded with contents: the file holds the plain values. Keep it private."
+      : "Downloaded with digests only.";
   }
 
   /**

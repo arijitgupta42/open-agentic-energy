@@ -78,6 +78,61 @@ export class LedgerCrypto {
 }
 
 /**
+ * The Merkle root of a chain's block hashes, as in RFC 6962: a leaf is SHA-256 of 0x00 and
+ * the hash text, a node is SHA-256 of 0x01 and its two children, and a list splits at the
+ * largest power of two below its length. A short summary of the whole chain that also
+ * shows a block cut off the end.
+ */
+export class LedgerMerkle {
+  /**
+   * Hash bytes.
+   *
+   * :param parts: Uint8Arrays to join.
+   * :return: The digest, as a Uint8Array.
+   */
+  static async hash(...parts) {
+    const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+      joined.set(part, offset);
+      offset += part.length;
+    }
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", joined));
+  }
+
+  /**
+   * Work out the root.
+   *
+   * :param hashes: The blocks' hashes, in order.
+   * :return: The root as hex. For no blocks, the SHA-256 of nothing.
+   */
+  static async root(hashes) {
+    const bytes = await LedgerMerkle.tree(hashes.map((hash) => new TextEncoder().encode(hash)));
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  /**
+   * The Merkle tree hash of a list of leaves.
+   *
+   * :param leaves: Uint8Arrays.
+   * :return: The hash, as a Uint8Array.
+   */
+  static async tree(leaves) {
+    if (leaves.length === 0) {
+      return LedgerMerkle.hash(new Uint8Array(0));
+    }
+    if (leaves.length === 1) {
+      return LedgerMerkle.hash(new Uint8Array([0]), leaves[0]);
+    }
+    let split = 1;
+    while (split * 2 < leaves.length) {
+      split *= 2;
+    }
+    return LedgerMerkle.hash(new Uint8Array([1]), await LedgerMerkle.tree(leaves.slice(0, split)), await LedgerMerkle.tree(leaves.slice(split)));
+  }
+}
+
+/**
  * Verifies a chain of ledger blocks.
  */
 export class LedgerVerifier {
@@ -88,7 +143,7 @@ export class LedgerVerifier {
    * :return: The hashed fields.
    */
   static core(block) {
-    const {hash, sig, plain, ...core} = block;
+    const {hash, sig, countersig, plain, ...core} = block;
     return core;
   }
 
@@ -102,14 +157,67 @@ export class LedgerVerifier {
     return `${signer?.origin}|${signer?.network}|${signer?.agent}`;
   }
 
+  /** The format name an exported ledger carries. */
+  static FORMAT = "agentic-web-ledger";
+
+  /**
+   * Check a downloaded ledger: the chain, its Merkle root and, when it carries them, that
+   * each plain value matches the digest in its block.
+   *
+   * :param document: The parsed export: {format, version, chat, root, includesContents, blocks}.
+   * :return: {ok, count, root, contents} or {ok: false, index, reason}. contents is true
+   *   when plain values were present and all matched.
+   */
+  static async verifyExport(document) {
+    if (!document || document.format !== LedgerVerifier.FORMAT || document.version !== 1 || !Array.isArray(document.blocks)) {
+      return {ok: false, index: 0, reason: `This is not a ledger export: expected format "${LedgerVerifier.FORMAT}", version 1.`};
+    }
+    if (!document.includesContents && document.blocks.some((block) => block.plain !== undefined)) {
+      return {ok: false, index: document.blocks.findIndex((block) => block.plain !== undefined), reason: "The export says it holds digests only, but a block carries plain values."};
+    }
+    const outcome = await LedgerVerifier.verify(document.blocks, {root: document.root});
+    if (!outcome.ok) {
+      return outcome;
+    }
+    if (document.includesContents) {
+      const mismatch = await LedgerVerifier.verifyContents(document.blocks);
+      if (mismatch) {
+        return mismatch;
+      }
+    }
+    return {...outcome, contents: Boolean(document.includesContents)};
+  }
+
+  /**
+   * Check that each plain value kept beside a block matches the digest inside it.
+   *
+   * :param blocks: The chain, with plain values.
+   * :return: null when every value matches, or {ok: false, index, reason} for the first that does not.
+   */
+  static async verifyContents(blocks) {
+    for (const block of blocks) {
+      for (const field of ["args", "result"]) {
+        if (block.plain && block.plain[field] !== undefined) {
+          const digest = await LedgerCrypto.digest(block.plain[field], block.plain[`${field}Salt`]);
+          if (digest !== block[`${field}Digest`]) {
+            return {ok: false, index: block.index, reason: `The plain ${field} does not match the digest in the block: the contents were changed.`};
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   /**
    * Check a whole chain.
    *
    * :param blocks: The chain, from the genesis block, in order.
+   * :param options: {root}: the Merkle root the writer kept. When given, it must match the
+   *   blocks, which shows a block cut off the end or added to it.
    * :return: {ok: true, count} when every block passes. Otherwise {ok: false, index,
    *   reason}: the first bad block's index (or the index it should have had) and why.
    */
-  static async verify(blocks) {
+  static async verify(blocks, options = {}) {
     if (!Array.isArray(blocks) || blocks.length === 0) {
       return {ok: false, index: 0, reason: "The chain is empty: there is no genesis block."};
     }
@@ -155,6 +263,17 @@ export class LedgerVerifier {
       if (!(await LedgerCrypto.verifySignature(jwk, block.hash, block.sig))) {
         return fail("Its signature does not verify against its signer's key: it was not signed by the agent it names.");
       }
+      if (block.countersigner) {
+        if (!block.countersig) {
+          return fail("It names a calling agent that must countersign it, and the countersignature is missing.");
+        }
+        const counterKey = keys.get(LedgerVerifier.keyId(block.countersigner));
+        if (!counterKey || !(await LedgerCrypto.verifySignature(counterKey, block.hash, block.countersig))) {
+          return fail("Its countersignature does not verify against the calling agent's key.");
+        }
+      } else if (block.countersig) {
+        return fail("It carries a countersignature that its hashed fields do not call for.");
+      }
       if (block.kind === "signer") {
         if (LedgerVerifier.keyId(block.signer) !== runtimeId) {
           return fail("Only the runtime may announce a signer's key.");
@@ -166,6 +285,12 @@ export class LedgerVerifier {
         keys.set(id, block.key.jwk);
       }
     }
-    return {ok: true, count: blocks.length};
+    if (options.root !== undefined) {
+      const root = await LedgerMerkle.root(blocks.map((block) => block.hash));
+      if (root !== options.root) {
+        return {ok: false, index: blocks.length - 1, reason: "The Merkle root does not match the blocks: a block was removed from the end, added after the root was written, or the root was changed."};
+      }
+    }
+    return {ok: true, count: blocks.length, root: await LedgerMerkle.root(blocks.map((block) => block.hash))};
   }
 }
