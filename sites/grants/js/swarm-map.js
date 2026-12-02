@@ -63,6 +63,23 @@ export class SwarmMap {
   ];
 
   /**
+   * Calls made over A2A 1.0, as "caller>called" keys: the called site's own server answers
+   * and none of its agents run in this browser. sites/utility/links.json names them.
+   */
+  static A2A = new Set(["emberwick_energy/retrofit_planner>heatwright_installers/heatwright_assistant"]);
+
+  /**
+   * Whether a call goes over A2A rather than loading the partner's network here.
+   *
+   * :param from: The caller's key.
+   * :param to: The called agent's key.
+   * :return: True for an A2A call.
+   */
+  static viaA2a(from, to) {
+    return SwarmMap.A2A.has(`${from}>${to}`);
+  }
+
+  /**
    * What each site action and MCP tool does, as a plain phrase that starts with a verb:
    * "read the account". The names are as AnswerPath gives them, without "website_" or
    * "mcp_". sites/utility/tests/swarm-graph.test.mjs checks every tool has words.
@@ -71,6 +88,7 @@ export class SwarmMap {
     get_account_state: "read the account",
     compare_tariff: "show a tariff comparison on the page",
     switch_tariff: "switch the tariff",
+    ask_partner_a2a: "ask a partner site over A2A",
     list_tariffs: "look up the tariffs",
     estimate_yearly_costs: "work out yearly costs",
     estimate_heat_pump_running_cost: "work out heat pump running costs",

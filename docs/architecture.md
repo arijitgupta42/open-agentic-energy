@@ -198,12 +198,14 @@ needs in the request. Only the front agent of each site may use `write` and
 
 - **Emberwick.** `usage_analyst` reads the account's usage and asks the site's own MCP
   server what a heat pump would cost to run on each tariff
-  (`estimate_heat_pump_running_cost`). `retrofit_planner` decides which of
-  `heatwright_installers`, `fernbrook_grants` and `usage_analyst` a request needs and calls
-  them in one step. The runtime runs them at the same time (`runner.js`,
-  `executeToolCalls`, up to four), and asks for consent one partner card at a time
-  (`engine.js`, `requestConsent`). The planner puts the figures side by side, each with
-  its source, and adds none together. Only the planner contacts partner sites.
+  (`estimate_heat_pump_running_cost`). `retrofit_planner` decides which of Heatwright,
+  `fernbrook_grants` and `usage_analyst` a request needs. It asks Heatwright first, over A2A
+  (below), in a step of its own, because a site action runs alone; then it calls
+  `fernbrook_grants` and `usage_analyst` in one step. The runtime runs those two at the
+  same time (`runner.js`, `executeToolCalls`, up to four), and asks for consent one partner
+  card at a time (`engine.js`, `requestConsent`). The planner puts the figures side by
+  side, each with its source, and adds none together. Only the planner contacts partner
+  sites.
 - **Heatwright.** `heat_pump_engineer` and `solar_designer` each read one product's
   estimate from the site's MCP server. Asked about both, the front agent calls both in
   one step.
@@ -252,13 +254,45 @@ field to a partner without changing the vendored runtime (CLAUDE.md rule 2).
 
 | Caller | Partner network | Asked for | Partner answers from |
 | --- | --- | --- | --- |
-| utility | `heatwright_installers` | prices and an estimate for the home | `mcp_list_products`, `mcp_estimate` |
+| utility | `heatwright_installers`, over A2A (below) | prices and an estimate for the home | its A2A skills `list_products`, `estimate` |
 | utility | `fernbrook_grants` | which grants could help, with eligibility answers given | `mcp_list_grants`, `mcp_check_eligibility` |
 | installer | `fernbrook_grants` | which grants could help pay for a heat pump | `mcp_list_grants`, `mcp_check_eligibility` |
 | installer | `emberwick_energy` | tariffs for a home with a heat pump, and running costs | `mcp_list_tariffs`, `mcp_estimate_yearly_costs` |
 
 The runtime never offers a partner a call back to the site that called it, so the
 utility ↔ installer pair cannot loop (`runtime/runner.js`, `buildToolTable`).
+
+### Emberwick asks Heatwright over A2A
+
+The heat pump question shows both protocols side by side: Fernbrook is loaded and run in the
+visitor's browser (the specification's protocol), and Heatwright is asked over A2A 1.0, so
+its own server answers.
+
+- **The action.** `website_ask_partner_a2a({partner, skill, data})`, effect `read`, in
+  `sites/utility/site-actions.js`. It calls `A2aPartner` (`js/a2a-partner.js`), which holds
+  every check. `data` is the skill's input as JSON text, because an action's schema cannot
+  hold a free-form object.
+- **The partner is named, not addressed.** `partner` is a name that `links.json` lists under
+  `a2a.<network>`, with the partner's A2A endpoint and label. Its origin must also be in
+  `allowed_peers` of a `closed` policy, and an http origin is refused unless it is local.
+- **Refused before any contact.** A name that is not listed, an origin outside
+  `allowed_peers`, a request over 140 characters (`<skill> <data>`), and a request holding
+  an email address, phone number or reference code, or a field named like one. Each comes
+  back as `{ok: false, reason, field}`.
+- **Consent.** The runtime's own consent card (`engine.requestConsent`) shows the partner's
+  origin and the whole request. The Partner sites menu's choice applies, and the card's
+  answer is traced and written to the ledger like a partner network's. A decline returns
+  `{ok: false, declined: true}` and nothing is sent.
+- **Limits.** One call per partner and four per visitor message, counted by the page for
+  the message now running (a `run` span), and a 15-second timeout. They sit beside the
+  runtime's own per-message budget for loaded networks, which counts those calls only.
+- **The contact.** The Agent Card is fetched, its signature is checked against the key set
+  on the partner's own origin, and only then is the message sent. Requests carry no
+  credentials, cookies or header beyond `Content-Type`, `Accept` and `A2A-Version`: the
+  visitor's key is never in one.
+- **The graph.** The answer path has a node of its own kind, `a2a`. The graph draws the call
+  to Heatwright's front agent with a dotted line and labels the site "partner · answered
+  over A2A": none of Heatwright's agents run in the browser, so none light up.
 
 What happens on a call (spec section 3.2, `tools/agentify-website/references/linking.md`):
 

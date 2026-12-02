@@ -2,5 +2,13 @@
   "version": 1,
   "networks": {
     "emberwick_energy": {}
+  },
+  "a2a": {
+    "emberwick_energy": {
+      "heatwright_installers": {
+        "url": "http://localhost:8081/a2a",
+        "label": "Heatwright Home Energy"
+      }
+    }
   }
 }

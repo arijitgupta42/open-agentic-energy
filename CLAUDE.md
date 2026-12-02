@@ -107,6 +107,9 @@ switch that would otherwise refuse.
    request to a partner never holds a name, email, phone number or reference code, and
    stays under 140 characters. A partner's network gets none of its own site's
    `website_*` tools here; it answers from its own site's read-only `/mcp` tools instead.
+   A partner asked over A2A instead (`website_ask_partner_a2a`) is named in `links.json`
+   under `a2a`, and its origin is in `allowed_peers` and `frame-src`; the same limits and
+   consent card apply.
    Two sentences of `partner_rules` differ from the template on purpose (non-personal
    details in the request; a decline is the visitor's choice), so the build warns.
 13. **MCP tools.** A site's MCP tools live in `server/tools/<site>.mjs`, are read-only,

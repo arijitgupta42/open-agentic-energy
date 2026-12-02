@@ -91,8 +91,11 @@ export class AnswerPath {
   static turn(run, state) {
     const counts = {agents: 0, sites: 0, actions: 0, mcp: 0, partners: 0, modelCalls: 0, parallel: 0, determine: 0, fulfill: 0};
     const consents = run.children.filter((child) => child.note && child.kind === "consent" && child.page);
+    // This page's record of each A2A call it made, in order: the partner, the skill and
+    // how it ended. A call that was refused before any contact has no consent note.
+    const a2as = run.children.filter((child) => child.note && child.kind === "a2a" && child.page);
     const origins = new Set();
-    const nodes = AnswerPath.nodes(run.children, {...state, counts, consents, origins});
+    const nodes = AnswerPath.nodes(run.children, {...state, counts, consents, a2as, origins});
     counts.sites = origins.size;
     return {
       question: run.input || "",
@@ -431,6 +434,9 @@ export class AnswerPath {
         detail: AnswerPath.cut(AnswerPath.argsText(span.args)),
       };
     }
+    if (name === "website_ask_partner_a2a") {
+      return AnswerPath.a2aNode(span, base, ctx);
+    }
     if (name.startsWith("website_")) {
       ctx.counts.actions += 1;
       return {
@@ -492,6 +498,43 @@ export class AnswerPath {
       return preview;
     }
     return "";
+  }
+
+  /**
+   * Turn a call to a partner's A2A server into a node of its own kind. The partner's own
+   * server answered, so nothing of the partner ran in this browser, unlike a partner network.
+   *
+   * :param span: The "tool" span of website_ask_partner_a2a.
+   * :param base: The node's common fields: status, error, detail and children.
+   * :param ctx: As for nodes(), with this message's A2A notes.
+   * :return: The node.
+   */
+  static a2aNode(span, base, ctx) {
+    ctx.counts.actions += 1;
+    const index = ctx.a2as.findIndex((candidate) => candidate.seq > span.seq);
+    const note = index >= 0 ? ctx.a2as.splice(index, 1)[0] : null;
+    const network = String(span.args?.partner || note?.partner || "");
+    const host = note?.host || "";
+    const answered = note?.outcome === "answered";
+    const node = {
+      ...base,
+      kind: "a2a",
+      name: "ask_partner_a2a",
+      network,
+      host,
+      skill: note?.skill || String(span.args?.skill || ""),
+      ran: false,
+      answered,
+      title: `A2A call to ${note?.label || network}${host ? ` at ${host}` : ""}`,
+      detail: answered ? "Asked the partner's own server over A2A 1.0. Its answer came back as data; none of its agents ran in this browser." : "",
+      quote: AnswerPath.cut(note?.request || ""),
+      consent: AnswerPath.consent(host, ctx),
+    };
+    if (note && !answered) {
+      node.status = "refused";
+      node.refusal = note.reason || "The call did not go through.";
+    }
+    return node;
   }
 
   /**

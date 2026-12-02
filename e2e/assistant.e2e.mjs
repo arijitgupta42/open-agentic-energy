@@ -80,12 +80,17 @@ test("5. The swarm answers a heat pump question from all three sites, after the 
     await expect(browser.locator(`.swarm-site-label .brand-logo-${kind}`)).toHaveCount(1);
     await expect(browser.locator(`.swarm-front .brand-logo-${kind}`)).toHaveCount(1);
   }
-  // The swarm graph beside the chat: agents on all three sites worked on the answer.
+  // The swarm graph beside the chat: agents on two sites ran here, and Heatwright's own
+  // server answered over A2A, shown on the call to it in a style of its own.
   const swarm = browser.locator("#swarm-map");
-  await expect(swarm).toContainText("3 sites");
-  for (const agent of ["emberwick_assistant", "retrofit_planner", "heatwright_assistant", "fernbrook_assistant", "heat_pump_grant_agent"]) {
+  await expect(swarm).toContainText("2 sites");
+  for (const agent of ["emberwick_assistant", "retrofit_planner", "fernbrook_assistant", "heat_pump_grant_agent"]) {
     await expect(browser.locator(`.swarm-node[data-state="ok"][aria-label^="${agent},"]`)).toHaveCount(1);
   }
+  await expect(browser.locator('.swarm-node[data-state="idle"][aria-label^="heatwright_assistant,"]')).toHaveCount(1);
+  await expect(browser.locator('.swarm-edge.swarm-a2a[data-state="ok"]')).toHaveCount(1);
+  await expect(browser.locator(".swarm-site-status").filter({hasText: "partner · answered over A2A"})).toHaveCount(1);
+  await expect(browser.locator(".swarm-key-a2a")).toHaveText("asks over A2A");
   await expect(browser.locator('.swarm-node[data-state="idle"][aria-label^="tariff_advisor,"]')).toHaveCount(1);
   // The scheme agent's tooltip is plain: its job, who asked it what and what it did. No tool names, no AAOSA, no timings.
   await browser.locator('.swarm-node[aria-label^="heat_pump_grant_agent,"]').click();
