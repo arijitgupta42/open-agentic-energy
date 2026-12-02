@@ -217,6 +217,7 @@ export class AssistantMount {
    * The visitor picked another chat: "The swarm at work" shows that chat's answers only.
    */
   static showChat() {
+    AssistantMount.ledgerView?.refresh();
     try {
       AssistantMount.graph?.replace(AssistantMount.turns());
     } catch (error) {
@@ -339,6 +340,7 @@ export class AssistantMount {
       return;
     }
     AssistantMount.trace = trace;
+    AssistantMount.mountLedger(trace, network);
     const graph = AssistantMount.mountSwarm(trace, network);
     if (!graph) {
       return;
@@ -361,6 +363,30 @@ export class AssistantMount {
       }
     });
     draw();
+  }
+
+  /**
+   * Add the Ledger tab to "The swarm at work": a signed, hash-chained record of what each
+   * agent and tool did, one chain per chat (kits/ledger). It is an extra: if it fails to
+   * load, the graph and the page work as before.
+   *
+   * :param trace: The runtime's trace, from boot().
+   * :param network: This site's network name.
+   */
+  static async mountLedger(trace, network) {
+    try {
+      const panel = document.querySelector("#swarm-map");
+      const {Ledger} = await import("./kits/ledger/ledger.js");
+      const {LedgerView} = await import("./kits/ledger/ledger-view.js");
+      const chatOf = () => AssistantMount.sessions?.current?.id ?? 1;
+      const ledger = Ledger.attach(trace, {origin: location.host, network, chatOf});
+      AssistantMount.ledger = ledger;
+      if (panel) {
+        AssistantMount.ledgerView = LedgerView.mount(panel, ledger, chatOf);
+      }
+    } catch (error) {
+      console.error("The ledger is off", error);
+    }
   }
 
   /**
