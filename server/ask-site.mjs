@@ -58,7 +58,7 @@ export class WorkersAiModel {
     if (this.neurons >= this.ceiling) {
       throw new AskBudgetExceeded("This question used all the Neurons set aside for it.");
     }
-    const input = {messages: request.messages, max_tokens: 1024};
+    const input = {messages: request.messages.map(WorkersAiModel.message), max_tokens: 1024};
     if (request.tools?.length) {
       input.tools = request.tools;
     }
@@ -68,6 +68,20 @@ export class WorkersAiModel {
     this.usage.inputTokens += parsed.usage.inputTokens;
     this.usage.outputTokens += parsed.usage.outputTokens;
     return {content: parsed.content, toolCalls: parsed.toolCalls};
+  }
+
+  /**
+   * One message in the form Workers AI accepts: its text is a plain string. The runtime may
+   * send a list of {type, text} parts, or no text on a message that only calls tools.
+   *
+   * :param message: A runtime message.
+   * :return: A copy whose content is a string.
+   */
+  static message(message) {
+    const content = Array.isArray(message.content)
+      ? message.content.map((part) => (typeof part === "string" ? part : part?.text ?? "")).join("")
+      : message.content;
+    return {...message, content: content ?? ""};
   }
 
   /**
@@ -288,7 +302,8 @@ export class AskSite {
       if (error instanceof AskBudgetExceeded) {
         return AskSite.fallback(site, context.origin, "This question needed more than its share of the allowance.");
       }
-      throw error;
+      // Say what went wrong, briefly: the client can retry or use the other skills.
+      return {ok: false, reason: `The question could not be answered: ${String(error?.message || error).slice(0, 200)}`, usage: {modelCalls: model.usage.modelCalls, neurons: Math.round(model.neurons * 10) / 10}};
     } finally {
       if (model.neurons > 0) {
         await budget.add(model.neurons).catch(() => {});
@@ -331,7 +346,22 @@ export class AskSite {
       frontMan: network.findFrontMan(), history: [], llm: model, resolveMcp: async () => client,
     };
     const result = await runAgent(ctx, ctx.frontMan, question, null, []);
-    return String(result.text || "").trim();
+    return AskSite.plain(String(result.text || ""));
+  }
+
+  /**
+   * Take out what the site's own page draws and a client cannot: an `openui` block of
+   * figures and the <next> suggestion for the chat box. What is left is Markdown text.
+   *
+   * :param text: The front agent's answer.
+   * :return: The text without them.
+   */
+  static plain(text) {
+    return text
+      .replace(/```openui[\s\S]*?```/g, "")
+      .replace(/<next>[\s\S]*?<\/next>/g, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
   }
 
   /**
