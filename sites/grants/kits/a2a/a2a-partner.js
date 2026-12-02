@@ -128,6 +128,10 @@ export class A2aPartner {
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(skill)) {
       return A2aPartner.refuse("Give the id of one of the partner's skills.", "skill");
     }
+    // The partner's plain-text skill is for outside clients: the sites' own agents use the deterministic skills.
+    if (skill === "ask_site") {
+      return A2aPartner.refuse("ask_site is for outside A2A clients. Ask the partner's other skills instead.", "skill");
+    }
     // An action's input schema cannot hold a free-form object, so the skill's input comes as
     // JSON text. An object is accepted too, for callers inside the page.
     let data = args?.data ?? "{}";

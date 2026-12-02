@@ -12,6 +12,12 @@
   "vars": {
     "SITE": "installer"
   },
+  // The plain-text A2A skill "ask_site" is off. To switch it on (docs/deployment.md), after
+  // confirming the account is on Workers Free and running `npm run spike-neurons`, add:
+  //   "ai": {"binding": "AI"},
+  //   "kv_namespaces": [{"binding": "ASK_KV", "id": "<id from: wrangler kv namespace create ASK_KV>"}],
+  //   "ratelimits": [{"name": "ASK_RATE", "namespace_id": "<a number not used by another site>", "simple": {"limit": 5, "period": 60}}],
+  // and, in "vars", ASK_DAILY_NEURONS and ASK_CALL_NEURONS from the spike's advice.
   "assets": {
     "directory": "../../sites/installer",
     "binding": "ASSETS"
