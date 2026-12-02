@@ -1,7 +1,62 @@
 # A2A kit
 
-One dependency-free source for the A2A 1.0 code used by the Workers, the browser client
-and the tests. `npm run sync-kits` copies this folder to `sites/<site>/kits/a2a/`. Never
-edit a copy: change this folder, then sync. `npm run check` fails when a copy differs.
+A dependency-free A2A 1.0 server for any site that can run a standard `Request` and
+`Response` handler: a Cloudflare Worker, Node 22 or newer, or a service worker. It serves a
+signed Agent Card and a stateless JSON-RPC endpoint. No SDK, no `jose`, no `Buffer`, no
+bundler.
 
-Licensed under Apache 2.0.
+Licensed under the Apache License, Version 2.0. In this repository, `kits/a2a` is the one
+source: `npm run sync-kits` copies it into each site, and `npm run check` fails when a copy
+differs. Never edit a copy.
+
+## What it implements
+
+- A2A 1.0 (1.0.1) over the JSON-RPC 2.0 binding only. A request needs the header
+  `A2A-Version: 1.0`; anything else gets `VersionNotSupportedError` (-32009).
+- `SendMessage`: runs one skill once and returns a final Task. `GetTask` and `CancelTask`
+  return `TaskNotFoundError` and `ListTasks` an empty list, because no task is kept.
+- Streaming, push notifications and the extended card are declared unsupported, and their
+  methods return the errors the specification names.
+- A signed Agent Card at `/.well-known/agent-card.json`: ES256 JWS over RFC 8785 canonical
+  JSON, with `alg`, `typ`, `kid` (an RFC 7638 thumbprint) and a `jku` that points to the
+  key set at `/.well-known/jwks.json`. CORS is open: the data is public.
+
+## Use it
+
+```js
+import { A2aServer, A2aJws } from "./kits/a2a/a2a.js";
+
+const server = new A2aServer({
+  name: "My site", description: "What it does.", version: "1.0.0",
+  organization: "Me", url: "https://example.com", documentationUrl: "https://example.com/docs",
+  skills: [{
+    id: "estimate", name: "Estimate", description: "...",
+    inputSchema: {type: "object", properties: {}, additionalProperties: false},
+    validate: (input) => null,            // a sentence naming the problem, or null
+    run: async (input, {origin}) => ({}), // a plain object
+  }],
+});
+
+const key = await A2aJws.generate();      // or A2aJws.fromPrivateJwk(secret)
+export default {
+  fetch: (request) => A2aServer.handles(new URL(request.url).pathname)
+    ? server.handle(request, key) : fetch(request),
+};
+```
+
+A client sends a data part: `{"skill": "estimate", "input": {...}}`, and reads the answer
+from the Task's first artifact.
+
+## Keys
+
+The signing key is yours to supply: a private JWK held as a secret, or a throwaway made in
+memory for local work. Never put a key in a file.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `a2a.js` | The server: card, JSON-RPC, errors, `SendMessage` |
+| `a2a-jws.js` | ES256 key handling, JWS signing and verification, thumbprints |
+| `jcs.js` | RFC 8785 canonical JSON |
+| `tests/` | Tests; not copied into sites |

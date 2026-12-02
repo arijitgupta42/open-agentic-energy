@@ -17,6 +17,8 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import path from "node:path";
+import { A2aServer } from "../kits/a2a/a2a.js";
+import { A2A_SERVERS, SiteA2a } from "../server/a2a-sites.mjs";
 import { MCP_PATH, MCP_SERVERS } from "../server/sites.mjs";
 import { SiteHeaders } from "./site-headers.mjs";
 import { Sites } from "./sites.mjs";
@@ -87,6 +89,17 @@ class ServeAll {
       ServeAll.mcp(MCP_SERVERS[site.id], origin, req, res).catch((error) => {
         res.writeHead(500, {"Content-Type": "text/plain"});
         res.end(`MCP server failed: ${error.message}`);
+      });
+      return;
+    }
+    if (A2A_SERVERS[site.id] && A2aServer.handles(pathname)) {
+      const a2a = A2A_SERVERS[site.id];
+      // The same hand-over as MCP: a standard Request in, a standard Response out. The
+      // signing key is a throwaway made in memory on each run.
+      const bridge = {handle: async (request) => a2a.handle(request, await SiteA2a.key({}))};
+      ServeAll.mcp(bridge, origin, req, res).catch((error) => {
+        res.writeHead(500, {"Content-Type": "text/plain"});
+        res.end(`A2A server failed: ${error.message}`);
       });
       return;
     }
