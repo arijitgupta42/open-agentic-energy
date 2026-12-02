@@ -1,6 +1,8 @@
 /* The Safety checks page. The site's own styles.css gives the page and the chat their look. */
 .notice { background: var(--notice-bg, #fffbeb); border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 14px; }
 .lab-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.lab-subtabs { margin-top: 10px; padding-left: 14px; border-left: 3px solid var(--brand); }
+.lab-subtabs[hidden] { display: none; }
 .lab-tabs button { margin: 0; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .lab-tabs button[aria-selected="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
 .lab-case { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-top: 10px; }

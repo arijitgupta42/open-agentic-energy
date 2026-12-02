@@ -34,6 +34,16 @@ const TAMPERS = [
 
 test("26. The Safety checks page shows the ledger catching an edited, reordered, forged and dropped block, with no key", async ({ app, screen, browser }) => {
   await watchCsp(browser);
+  // The four tampering checks sit under one tab, with a row of their own.
+  await app.open("/lab/");
+  await expect(browser.locator('[aria-label="Safety checks"] > [role=tab]')).toHaveCount(5);
+  await expect(browser.locator(".lab-subtabs")).toBeHidden();
+  await browser.locator('.lab-tabs [data-group="tamper"]').click();
+  await expect(browser.locator(".lab-subtabs")).toBeVisible();
+  await expect(browser.locator(".lab-subtabs [role=tab]")).toHaveCount(4);
+  await browser.locator('.lab-subtabs [data-case="tamper-forge"]').click();
+  await expect(browser.locator("#lab-title")).toHaveText("Tamper: forge a signature");
+  await expect(browser.locator('.lab-tabs [data-group="tamper"]')).toHaveAttribute("aria-selected", "true");
   for (const [name, failed] of TAMPERS) {
     await app.open(`/lab/?case=${name}`);
     await screen.getByRole("button", "Run the check").tap();
