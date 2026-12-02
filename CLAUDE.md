@@ -39,6 +39,8 @@ Run from the repository root. Node.js 22 or newer.
 | `npm run sync-runtime` | Copies `tools/agentify-website/runtime` into each site |
 | `npm run verify-ledger -- <file>` | Checks a downloaded ledger with the same verifier module the page uses |
 | `npm run sync-kits` | Copies each kit source under `kits/` into every site's `kits/` |
+| `npm run a2a-key -- <site\|all>` | The owner's step: makes a site's A2A signing key and pipes it into the Worker secret, never to disk or screen |
+| `npm run spike-neurons -- <origin>` | Measures what an "Ask <site>" question costs in Workers AI Neurons |
 
 After any change to a `.hocon`, an `agent-manifest.json`, a `site-actions.js` or page
 code, run `npm run build && npm test && npm run check`. All three must pass before a

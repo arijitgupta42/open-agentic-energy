@@ -112,6 +112,16 @@ add it to `scripts/sites.mjs` and to every environment in `origins.json`, and ru
 with the upstream folder, update the commit in `NOTICE` and `docs/hackathon/README.md`,
 run `npm run sync-runtime`, then build and test.
 
+## A2A
+
+`npm run serve` also answers each site's A2A server (`/a2a`, `/.well-known/agent-card.json`,
+`/.well-known/jwks.json`) with a throwaway key made in memory. The shared code is in
+`kits/a2a` (server, client, receipts); each site's skills are its MCP tools
+(`server/a2a-sites.mjs`). A page asks a partner with the `website_ask_partner_a2a` action,
+which every site registers from `A2aPartner.action()`. To use the extra plain-text skill,
+see the "Ask <site>" bullet under Hosts in `deployment.md`. To re-check receipts in a downloaded
+ledger: `npm run verify-ledger -- <file>` (export with contents).
+
 ## Tests
 
 `sites/<site>/tests/agentified.test.mjs` is the skill's test template with its blanks

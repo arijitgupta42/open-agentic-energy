@@ -19,6 +19,7 @@
     "origins": "node scripts/set-origins.mjs",
     "sync-runtime": "node scripts/sync-runtime.mjs",
     "sync-kits": "node scripts/sync-kits.mjs",
+    "a2a-key": "node scripts/install-a2a-key.mjs",
     "spike-neurons": "node scripts/spike-neurons.mjs",
     "verify-ledger": "node scripts/verify-ledger.mjs"
   },

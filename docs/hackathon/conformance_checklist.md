@@ -116,6 +116,7 @@ repository's own code. Do not hide them.
 - [ ] `npm run check` and `npm test` pass.
 - [ ] The three sites are hosted over HTTPS, each at the root of its own origin.
 - [ ] `npm run origins -- production` was run and the result committed and deployed.
+- [ ] Each Worker has its `A2A_SIGNING_KEY` (`npm run a2a-key -- all`).
 - [ ] `npm run conformance:live -- --env production` passes.
 - [ ] `node tools/agentify-website/scripts/check_partner.mjs <partner network URL> --origin <caller origin>` passes for each partner call.
 - [ ] Every "Browser" row above was checked on the hosted sites with a low-limit key.
