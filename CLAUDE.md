@@ -32,11 +32,12 @@ Run from the repository root. Node.js 22 or newer.
 | `npm run build` | Writes each site's `<network>.network.json`, discovery files and `bridge/` from its `.hocon` and manifest |
 | `npm test` | Runs every site's tests (real runtime, real page code, scripted model, no LLM) and the MCP servers' tests |
 | `npm run test:e2e` | Runs the browser workflow tests in `e2e/`, including the chat colour audit on every site in both themes, with e2e, on a scripted router: no key, no model |
-| `npm run check` | Fails when generated files are stale, a runtime copy differs, or a conformance check fails |
+| `npm run check` | Fails when generated files are stale, a runtime or kit copy differs, or a conformance check fails |
 | `npm run serve` | Serves the three sites locally with the headers a host must send, and each site's `/mcp` |
 | `npm run conformance:live` | Fetches the served sites and checks CORS and the bridge |
 | `npm run origins -- <local\|local-ipv6\|production>` | Rewrites partner origins everywhere from `origins.json`, then builds |
 | `npm run sync-runtime` | Copies `tools/agentify-website/runtime` into each site |
+| `npm run sync-kits` | Copies each kit source under `kits/` into every site's `kits/` |
 
 After any change to a `.hocon`, an `agent-manifest.json`, a `site-actions.js` or page
 code, run `npm run build && npm test && npm run check`. All three must pass before a
@@ -77,9 +78,11 @@ switch that would otherwise refuse.
    (`linking.md`) or hosting (`bundle_and_hosting.md`).
 2. **Never edit generated or vendored files by hand:** `sites/*/runtime/`,
    `sites/*/bridge/`, `sites/*/*.network.json`, `sites/*/agent-mcp.json`,
-   `sites/*/.well-known/`, and everything under `tools/agentify-website/`. Change the
-   `.hocon` or the manifest and rebuild. To update the runtime, replace
-   `tools/agentify-website` from upstream and run `npm run sync-runtime`.
+   `sites/*/.well-known/`, `sites/*/kits/` (copies of the sources under `kits/`), and
+   everything under `tools/agentify-website/`. Change the `.hocon` or the manifest and
+   rebuild. To update the runtime, replace `tools/agentify-website` from upstream and run
+   `npm run sync-runtime`. To change a kit, edit its one source, `kits/ledger` or
+   `kits/a2a`, and run `npm run sync-kits`: `npm run check` fails when a copy differs.
 3. **The `.hocon` is the source of truth** for a network. Its name is the file name, and
    it must match the manifest, `links.json`, `scripts/sites.mjs` and the tests. Keep the
    template's `{grounding_rules}`, `{peer_rules}`, `{partner_rules}` and `{cruse_rules}`
@@ -131,7 +134,8 @@ switch that would otherwise refuse.
 ```text
 CLAUDE.md                     this file
 origins.json                  each site's origin per environment
-scripts/                      build-all, serve-all, set-origins, sync-runtime, check-conformance
+kits/ledger, kits/a2a         one source for each shared kit, copied into every site
+scripts/                      build-all, serve-all, set-origins, sync-runtime, sync-kits, check-conformance
 server/                       each site's read-only MCP server (/mcp) and the Cloudflare Worker entry
 deploy/cloudflare/            one Worker config per site: static assets plus /mcp
 docs/hackathon/               the rules digest, the specification and the checklist (loaded below)
@@ -151,7 +155,7 @@ sites/<site>/
   _headers                    CORS and CSP headers for static hosts
   tests/                      Node tests
   (generated) <network>.network.json, agent-mcp.json, .well-known/, bridge/
-  (copied) runtime/
+  (copied) runtime/, kits/
 ```
 
 ## What a conforming submission needs
