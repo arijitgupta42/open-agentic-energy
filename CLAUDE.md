@@ -30,13 +30,15 @@ Run from the repository root. Node.js 22 or newer.
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Writes each site's `<network>.network.json`, discovery files and `bridge/` from its `.hocon` and manifest |
-| `npm test` | Runs every site's tests (real runtime, real page code, scripted model, no LLM) and the MCP servers' tests |
+| `npm test` | Runs every site's tests (real runtime, real page code, scripted model, no LLM), the kits' tests and the MCP servers' tests |
 | `npm run test:e2e` | Runs the browser workflow tests in `e2e/`, including the chat colour audit on every site in both themes, with e2e, on a scripted router: no key, no model |
-| `npm run check` | Fails when generated files are stale, a runtime copy differs, or a conformance check fails |
+| `npm run check` | Fails when generated files are stale, a runtime or kit copy differs, or a conformance check fails |
 | `npm run serve` | Serves the three sites locally with the headers a host must send, and each site's `/mcp` |
 | `npm run conformance:live` | Fetches the served sites and checks CORS and the bridge |
 | `npm run origins -- <local\|local-ipv6\|production>` | Rewrites partner origins everywhere from `origins.json`, then builds |
 | `npm run sync-runtime` | Copies `tools/agentify-website/runtime` into each site |
+| `npm run verify-ledger -- <file>` | Checks a downloaded ledger with the same verifier module the page uses |
+| `npm run sync-kits` | Copies each kit source under `kits/` into every site's `kits/` |
 
 After any change to a `.hocon`, an `agent-manifest.json`, a `site-actions.js` or page
 code, run `npm run build && npm test && npm run check`. All three must pass before a
@@ -77,9 +79,11 @@ switch that would otherwise refuse.
    (`linking.md`) or hosting (`bundle_and_hosting.md`).
 2. **Never edit generated or vendored files by hand:** `sites/*/runtime/`,
    `sites/*/bridge/`, `sites/*/*.network.json`, `sites/*/agent-mcp.json`,
-   `sites/*/.well-known/`, and everything under `tools/agentify-website/`. Change the
-   `.hocon` or the manifest and rebuild. To update the runtime, replace
-   `tools/agentify-website` from upstream and run `npm run sync-runtime`.
+   `sites/*/.well-known/`, `sites/*/kits/` (copies of the sources under `kits/`), and
+   everything under `tools/agentify-website/`. Change the `.hocon` or the manifest and
+   rebuild. To update the runtime, replace `tools/agentify-website` from upstream and run
+   `npm run sync-runtime`. To change a kit, edit its one source, `kits/ledger` or
+   `kits/a2a`, and run `npm run sync-kits`: `npm run check` fails when a copy differs.
 3. **The `.hocon` is the source of truth** for a network. Its name is the file name, and
    it must match the manifest, `links.json`, `scripts/sites.mjs` and the tests. Keep the
    template's `{grounding_rules}`, `{peer_rules}`, `{partner_rules}` and `{cruse_rules}`
@@ -110,6 +114,13 @@ switch that would otherwise refuse.
    the site's own data and rules modules. Each front agent lists its own `<origin>/mcp`
    in `tools` and each manifest its own origin in `allowed_peers`. Put hand-worked
    amounts in `server/tests/`.
+15. **The audit ledger** (`kits/ledger`, copied into every site). Only page code writes it,
+    from what the runtime did: agents get no tool for it, and nothing in an agent's
+    instructions may claim to write it. Model requests and responses are recorded as a
+    digest and a byte size only, never as text, and no request header is read. An export
+    carries digests unless the visitor ticks "include contents". It is tamper-evident,
+    not tamper-proof: say so wherever it is described. Every new event kind needs a
+    verifier test (`kits/ledger/tests/`) before it ships.
 8. **Keys and privacy.** Never put a key, token or personal data in any file, URL,
    prompt, action argument or log. Never ask the user to paste a key into a chat. The
    visitor's key belongs in the runtime's settings panel only. Load no third-party
@@ -131,7 +142,8 @@ switch that would otherwise refuse.
 ```text
 CLAUDE.md                     this file
 origins.json                  each site's origin per environment
-scripts/                      build-all, serve-all, set-origins, sync-runtime, check-conformance
+kits/ledger, kits/a2a         one source for each shared kit, copied into every site
+scripts/                      build-all, serve-all, set-origins, sync-runtime, sync-kits, check-conformance
 server/                       each site's read-only MCP server (/mcp) and the Cloudflare Worker entry
 deploy/cloudflare/            one Worker config per site: static assets plus /mcp
 docs/hackathon/               the rules digest, the specification and the checklist (loaded below)
@@ -151,7 +163,7 @@ sites/<site>/
   _headers                    CORS and CSP headers for static hosts
   tests/                      Node tests
   (generated) <network>.network.json, agent-mcp.json, .well-known/, bridge/
-  (copied) runtime/
+  (copied) runtime/, kits/
 ```
 
 ## What a conforming submission needs

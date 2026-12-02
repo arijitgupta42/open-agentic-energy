@@ -217,6 +217,7 @@ export class AssistantMount {
    * The visitor picked another chat: "The swarm at work" shows that chat's answers only.
    */
   static showChat() {
+    AssistantMount.ledgerView?.refresh();
     try {
       AssistantMount.graph?.replace(AssistantMount.turns());
     } catch (error) {
@@ -306,6 +307,7 @@ export class AssistantMount {
     // The runtime's trace records only a declined card. Record every answer, so the
     // swarm graph can say what the visitor decided (spec 5).
     AssistantMount.trace?.note("consent", {page: true, peerOrigin: info?.peerOrigin, decision: decision || "allow", consentFor: info?.kind});
+    AssistantMount.recordConsent(info, decision || "allow");
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
     return decision;
@@ -323,6 +325,7 @@ export class AssistantMount {
    */
   static approveAutomatically(info) {
     AssistantMount.trace?.note("consent", {page: true, peerOrigin: info?.peerOrigin, decision: "allow", auto: true, consentFor: info?.kind});
+    AssistantMount.recordConsent(info, "allow", true);
     PartnerApproval.announce(document, info);
     return "allow";
   }
@@ -339,6 +342,7 @@ export class AssistantMount {
       return;
     }
     AssistantMount.trace = trace;
+    AssistantMount.mountLedger(trace, network);
     const graph = AssistantMount.mountSwarm(trace, network);
     if (!graph) {
       return;
@@ -361,6 +365,56 @@ export class AssistantMount {
       }
     });
     draw();
+  }
+
+  /**
+   * Add the Ledger tab to "The swarm at work": a signed, hash-chained record of what each
+   * agent and tool did, one chain per chat (kits/ledger). It is an extra: if it fails to
+   * load, the graph and the page work as before.
+   *
+   * :param trace: The runtime's trace, from boot().
+   * :param network: This site's network name.
+   */
+  static async mountLedger(trace, network) {
+    try {
+      const panel = document.querySelector("#swarm-map");
+      const {Ledger} = await import("./kits/ledger/ledger.js");
+      const {LedgerView} = await import("./kits/ledger/ledger-view.js");
+      const chatOf = () => AssistantMount.sessions?.current?.id ?? 1;
+      const ledger = Ledger.attach(trace, {origin: location.host, network, chatOf});
+      AssistantMount.ledger = ledger;
+      if (AssistantMount.engine?.actions) {
+        ledger.watchActions(AssistantMount.engine.actions);
+      }
+      // Model and MCP calls, from the page's fetch. Request headers are never read.
+      ledger.watchFetch(window);
+      if (panel) {
+        AssistantMount.ledgerView = LedgerView.mount(panel, ledger, chatOf);
+      }
+    } catch (error) {
+      console.error("The ledger is off", error);
+    }
+  }
+
+  /**
+   * Record a partner-contact decision in the ledger: the partner's origin, the decision
+   * ("allow", "always" or "decline") and whether the Partner sites menu approved it. The
+   * whole request is kept as a digest. The ledger is an extra: a failure here changes nothing.
+   *
+   * :param info: What the consent card showed.
+   * :param decision: The visitor's answer.
+   * :param automatic: True when the Partner sites menu approved the contact.
+   */
+  static recordConsent(info, decision, automatic = false) {
+    try {
+      AssistantMount.ledger?.observe(
+        "consent",
+        {name: info?.peerOrigin ?? "", decision, automatic, consentFor: info?.kind ?? null},
+        {args: {peerOrigin: info?.peerOrigin ?? null, requestText: info?.requestText ?? null}},
+      );
+    } catch (error) {
+      console.error("The ledger could not record a consent decision", error);
+    }
   }
 
   /**

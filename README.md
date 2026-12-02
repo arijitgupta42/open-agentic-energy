@@ -139,7 +139,7 @@ knows as a network of agents, and lets another site run that network on request.
 
 ## Compliance with the hackathon rules
 
-**Last checked: 2 December 2026**, on `production` after `docs/agent-skills` (where issues, triage labels and domain docs live for the agent skills; docs only, no row affected), `fix/button-halo` (buttons keep a crisp label; no row affected), `fix/prose-on-glass` (a soft halo behind prose on the glass and the assistant's notes closer to the ink, on all three sites; no row affected), `fix/thin-text-weight` (the small, quiet text a little heavier and brighter on all three sites; no row affected), `feat/fluted-glass-ground` (a fluted-glass page ground and heavier text on all three sites, no box behind the hero panel; no row affected), `fix/chat-hold-last-message` (chat scroll), `fix/scroll-hidden-status`, `fix/phone-question-box` (phone question box), `fix/phone-settings-scroll` (phone Settings scroll, tab bar), following the C-style redesign of all three sites, against the
+**Last checked: 2 December 2026**, on `production` after `feat/audit-ledger` (a tamper-evident audit ledger on every site, with a Ledger tab, a download and `npm run verify-ledger`, and four tamper checks on the Safety checks page; no row changes, the ledger is an extra beyond the specification and its limits are listed in "Met only in part"), `feat/shared-kits` (one source for each shared kit, copied into every site and checked for drift; no row affected), `docs/agent-skills` (where issues, triage labels and domain docs live for the agent skills; docs only, no row affected), `fix/button-halo` (buttons keep a crisp label; no row affected), `fix/prose-on-glass` (a soft halo behind prose on the glass and the assistant's notes closer to the ink, on all three sites; no row affected), `fix/thin-text-weight` (the small, quiet text a little heavier and brighter on all three sites; no row affected), `feat/fluted-glass-ground` (a fluted-glass page ground and heavier text on all three sites, no box behind the hero panel; no row affected), `fix/chat-hold-last-message` (chat scroll), `fix/scroll-hidden-status`, `fix/phone-question-box` (phone question box), `fix/phone-settings-scroll` (phone Settings scroll, tab bar), following `feat/shared-kits` (one source for each shared kit, copied into every site and checked for drift; no row affected), the C-style redesign of all three sites, against the
 [official rules](https://cognizant-agenticweb.devpost.com/rules) and
 [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the
 specification as it stood when the submission period opened.
@@ -156,7 +156,7 @@ How it was checked:
 - `npm run conformance:live -- --env production`: 72 checks on the hosted sites (CORS,
   manifests, networks, bridge, each page's Content-Security-Policy), all passing.
 - `check_partner.mjs` on all five cross-site calls from their real callers, all passing.
-- `npm test` (323 tests) and `npm run test:e2e` (21 browser workflows), all passing. Four
+- `npm test` (368 tests) and `npm run test:e2e` (26 browser workflows), all passing. Four
   of the workflows also fail on any Content-Security-Policy violation, and check that a
   policy is in force.
 - The browser checks with a live key, recorded on issues #4 to #8, all closed.
@@ -169,7 +169,7 @@ How it was checked:
 | --- | --- | --- |
 | A working open agentic website built with standard open web technologies | Met | Plain HTML, CSS and JavaScript modules, no dependencies, no bundler |
 | Conforms to the specification as at the start of the submission period | Met | Our copy in `docs/hackathon/` is identical to upstream commit `fd872b9` (MVP Profile 0.2), the version in force on 11 November 2026. Upstream's Profile 0.3 (19 November) only fixes links and typos. See the next table |
-| Publicly accessible, runs consistently in a current browser | Met | Hosted over HTTPS on Cloudflare Workers; 21 browser workflows pass in Chromium |
+| Publicly accessible, runs consistently in a current browser | Met | Hosted over HTTPS on Cloudflare Workers; 26 browser workflows pass in Chromium |
 | The URL holds a public, conforming `.json` describing the network | Met | `agent-manifest.json` and `emberwick_energy.network.json`, served with CORS |
 | The URL holds a runtime file that runs the network in the browser | Met | `runtime/`, an unchanged copy of the reference runtime (`sync-runtime --check`) |
 | The URL holds an interface to the network | Met | "Ask Emberwick Energy" on the page |
@@ -196,7 +196,7 @@ How it was checked:
 | An exact named network from a second origin, after approval | Met | `retrofit_planner` → `heatwright_installers` and `fernbrook_grants`, each after its own card |
 | The second site never gets the key or changes the router | Met | Checked live in the browser's network log (issue #7), and by browser workflow 5 |
 | Private context absent at the peer | Met | No network declares a private-context allow rule; partners receive only the request text the card showed |
-| Visible errors for an invalid network, a cycle, an over-budget request, a denied origin | Met | The [Safety checks page](https://emberwick-energy.open-agentic-energy.workers.dev/lab/), and browser workflow 8 |
+| Visible errors for an invalid network, a cycle, an over-budget request, a denied origin | Met | The [Safety checks page](https://emberwick-energy.open-agentic-energy.workers.dev/lab/), and browser workflow 8. The page also runs four ledger tamper checks (workflow 26) |
 
 Peer policy is closed on every site: each manifest lists the partner origins it may
 contact, and the runtime refuses any other. Each network sets `max_steps`. Irreversible
@@ -222,6 +222,12 @@ project does not edit.
 | 3.1, MUST | Show the destination and arguments before a write | Irreversible actions do. Writes the visitor can undo on the page (show a comparison, show an estimate, record answers) run without a preview |
 | 3.1, MUST | Finite limits on elapsed time | Steps, calls and concurrency are bounded. A partner that accepts the connection and never answers leaves the chat waiting until the page is reloaded |
 
+The audit ledger is not a specification requirement, so it opens no row. Its limits are
+stated plainly (full list in the checklist's known gaps): it detects tampering after the
+fact and cannot stop hostile code on the site's own origin; it can only infer a remembered
+"always" consent and an agent that ran out of steps; and a partner that runs in the
+caller's tab is witnessed only by the caller.
+
 The full mapping, including what needs a browser to check, is in
 [docs/hackathon/conformance_checklist.md](docs/hackathon/conformance_checklist.md).
 
@@ -244,15 +250,19 @@ rules and updates pages again and compare the specification with upstream.
 - `js/answer-path.js`, which reads the reference runtime's trace into a tree of
   how an answer was made.
 - The Safety checks page and its test networks (`sites/utility/lab/`).
+- `kits/ledger`: a dependency-free audit ledger for any agentic-web site. It records an
+  agent swarm's actions in a signed hash chain (SHA-256 over RFC 8785 JSON, ES256, an
+  RFC 6962 Merkle root), shows them in a tab, and exports them for a standalone
+  verifier (`npm run verify-ledger`). See `kits/ledger/README.md`.
 - `e2e/scripted-router.mjs`, a way to run a whole multi-site agent swarm in a real browser
   with no model and no key, by answering the runtime's model calls from a script.
 
 ## Tests
 
-`npm test` runs 319 tests with no LLM. They load the real runtime and page code against a
+`npm test` runs 368 tests with no LLM. They load the real runtime and page code against a
 scripted model, and check the MCP servers against amounts worked out by hand.
 
-`npm run test:e2e` runs 21 user workflows in Chromium with
+`npm run test:e2e` runs 26 user workflows in Chromium with
 [e2e](https://github.com/e2e-inc/e2e). A scripted router inside the browser stands in for
 the model, so the real runtime, networks, consent cards, partner sites and MCP servers
 all run, with no key:
@@ -290,6 +300,11 @@ all run, with no key:
 20. A form the assistant draws in the chat is dropdowns only, with no field for a
     personal detail: the visitor is a signed-in demo customer, so the account holds them.
 21. While a long answer is written, the chat stays on the visitor's latest message instead    of scrolling to the answer's end, until the visitor scrolls; a message sent while an    answer streams is held the same way.
+22. Every site has a Ledger tab beside the swarm graph; after a heat pump question its chain verifies.
+23. The ledger records the partners, the consent answers, the MCP and model calls, and never the key.
+24. The Ledger tab is readable on every site in both themes.
+25. Clicking a graph node highlights its blocks, and clicking a block marks its node.
+26. The Safety checks page catches an edited, reordered, forged and dropped ledger block, with no key.
 
 ## Known limits
 
@@ -314,8 +329,8 @@ Only the browser workflow tests need `npm install` (e2e, a development dependenc
 
 ```shell
 npm run build      # write the published network files
-npm test           # 319 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
-npm run test:e2e   # 21 user workflows in a real browser, on a scripted model (docs/development.md)
+npm test           # 368 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
+npm run test:e2e   # 26 user workflows in a real browser, on a scripted model (docs/development.md)
 npm run check      # generated files, runtime copies and conformance checks
 npm run serve      # serve the three sites, each with its /mcp
 ```

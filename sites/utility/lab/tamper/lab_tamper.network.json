@@ -1,0 +1,52 @@
+{
+  "metadata": {
+    "description": "Lab fixture: a front agent that delegates to a helper"
+  },
+  "llm_config": {
+    "model_name": "neuro-san-mock-browser"
+  },
+  "max_steps": 4,
+  "tools": [
+    {
+      "name": "lab_tamper_front",
+      "function": {
+        "description": "Delegates to the helper.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Lab fixture for the Safety checks page. Delegates to lab_tamper_helper. Answer in one short sentence.",
+      "tools": [
+        "lab_tamper_helper"
+      ]
+    },
+    {
+      "name": "lab_tamper_helper",
+      "function": {
+        "description": "Answers the front agent.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Lab fixture for the Safety checks page. Answer in one short sentence."
+    }
+  ]
+}
