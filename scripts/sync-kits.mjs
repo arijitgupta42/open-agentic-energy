@@ -20,6 +20,16 @@ export class SyncKits {
   static SOURCE = path.join(Sites.ROOT, "kits");
 
   /**
+   * Say whether a file of a kit is copied into a site. A kit's own tests stay with the source.
+   *
+   * :param file: The path inside the kit.
+   * :return: False for anything under a tests folder.
+   */
+  static isShipped(file) {
+    return !file.split(/[\\/]/).includes("tests");
+  }
+
+  /**
    * List the kits that have a source folder.
    *
    * :return: The kit names, sorted.
@@ -37,7 +47,7 @@ export class SyncKits {
    * :return: The relative paths that are missing, extra or changed.
    */
   static async differences(site, name) {
-    const source = await SyncRuntime.digests(path.join(SyncKits.SOURCE, name));
+    const source = new Map([...await SyncRuntime.digests(path.join(SyncKits.SOURCE, name))].filter(([file]) => SyncKits.isShipped(file)));
     let copy = new Map();
     try {
       copy = await SyncRuntime.digests(path.join(Sites.dir(site), "kits", name));
@@ -95,7 +105,7 @@ export class SyncKits {
         }
         const target = path.join(Sites.dir(site), "kits", name);
         await rm(target, {recursive: true, force: true});
-        await cp(path.join(SyncKits.SOURCE, name), target, {recursive: true});
+        await cp(path.join(SyncKits.SOURCE, name), target, {recursive: true, filter: (from) => SyncKits.isShipped(path.relative(path.join(SyncKits.SOURCE, name), from))});
         console.log(`${site.id}: copied kits/${name} (${different.length} file(s) differed).`);
       }
     }

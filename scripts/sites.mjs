@@ -28,6 +28,7 @@ export class Sites {
         "lab/cycle/agent-manifest.json", "lab/cycle/lab_cycle_a.network.json", "lab/cycle/lab_cycle_b.network.json",
         "lab/budget/agent-manifest.json", "lab/budget/lab_budget.network.json",
         "lab/denied/agent-manifest.json",
+        "lab/tamper/agent-manifest.json",
       ],
     },
     {

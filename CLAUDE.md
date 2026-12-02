@@ -30,13 +30,14 @@ Run from the repository root. Node.js 22 or newer.
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Writes each site's `<network>.network.json`, discovery files and `bridge/` from its `.hocon` and manifest |
-| `npm test` | Runs every site's tests (real runtime, real page code, scripted model, no LLM) and the MCP servers' tests |
+| `npm test` | Runs every site's tests (real runtime, real page code, scripted model, no LLM), the kits' tests and the MCP servers' tests |
 | `npm run test:e2e` | Runs the browser workflow tests in `e2e/`, including the chat colour audit on every site in both themes, with e2e, on a scripted router: no key, no model |
 | `npm run check` | Fails when generated files are stale, a runtime or kit copy differs, or a conformance check fails |
 | `npm run serve` | Serves the three sites locally with the headers a host must send, and each site's `/mcp` |
 | `npm run conformance:live` | Fetches the served sites and checks CORS and the bridge |
 | `npm run origins -- <local\|local-ipv6\|production>` | Rewrites partner origins everywhere from `origins.json`, then builds |
 | `npm run sync-runtime` | Copies `tools/agentify-website/runtime` into each site |
+| `npm run verify-ledger -- <file>` | Checks a downloaded ledger with the same verifier module the page uses |
 | `npm run sync-kits` | Copies each kit source under `kits/` into every site's `kits/` |
 
 After any change to a `.hocon`, an `agent-manifest.json`, a `site-actions.js` or page
@@ -113,6 +114,13 @@ switch that would otherwise refuse.
    the site's own data and rules modules. Each front agent lists its own `<origin>/mcp`
    in `tools` and each manifest its own origin in `allowed_peers`. Put hand-worked
    amounts in `server/tests/`.
+15. **The audit ledger** (`kits/ledger`, copied into every site). Only page code writes it,
+    from what the runtime did: agents get no tool for it, and nothing in an agent's
+    instructions may claim to write it. Model requests and responses are recorded as a
+    digest and a byte size only, never as text, and no request header is read. An export
+    carries digests unless the visitor ticks "include contents". It is tamper-evident,
+    not tamper-proof: say so wherever it is described. Every new event kind needs a
+    verifier test (`kits/ledger/tests/`) before it ships.
 8. **Keys and privacy.** Never put a key, token or personal data in any file, URL,
    prompt, action argument or log. Never ask the user to paste a key into a chat. The
    visitor's key belongs in the runtime's settings panel only. Load no third-party

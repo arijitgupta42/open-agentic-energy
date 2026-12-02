@@ -28,6 +28,7 @@
       <h1>See the runtime refuse four things it must never do.</h1>
       <p class="notice">These checks run small test networks in this page on the runtime's built-in mock model. They need no API key, send nothing to any AI provider, and change nothing on the account page.</p>
       <p>Section 6 of the open agentic web specification asks a runtime to stop an invalid network, a composition cycle, an over-budget request and a denied origin, each with a visible error. Pick a check, run it, and read what the runtime did. Select <strong>⚙ Developer</strong> in the chat header to see every step in the runtime's own log.</p>
+      <p>Four more checks show the audit ledger catching tampering. Each runs a turn, then edits a block, swaps two blocks, forges a signature or drops a block, and runs Verify, which fails and names the block and the reason.</p>
 
       <section id="checks" aria-label="Choose a check">
         <div class="lab-tabs" role="tablist" aria-label="Safety checks">
@@ -35,6 +36,10 @@
           <button type="button" role="tab" data-case="cycle" aria-selected="false">Composition cycle</button>
           <button type="button" role="tab" data-case="budget" aria-selected="false">Over budget</button>
           <button type="button" role="tab" data-case="denied" aria-selected="false">Denied origin</button>
+          <button type="button" role="tab" data-case="tamper-edit" aria-selected="false">Tamper: edit a block</button>
+          <button type="button" role="tab" data-case="tamper-reorder" aria-selected="false">Tamper: reorder blocks</button>
+          <button type="button" role="tab" data-case="tamper-forge" aria-selected="false">Tamper: forge a signature</button>
+          <button type="button" role="tab" data-case="tamper-drop" aria-selected="false">Tamper: drop a block</button>
         </div>
         <div class="lab-case" role="tabpanel">
           <h2 id="lab-title">Invalid network</h2>

@@ -34,6 +34,34 @@ const CASES = {
   },
 };
 
+// The four tamper checks run a short turn, then change the ledger's record of it and
+// verify it (kits/ledger). Each uses the lab_tamper network and the mock model.
+const TAMPERS = {
+  "tamper-edit": {
+    title: "Tamper: edit a block",
+    setup: "A front agent delegates to a helper. After the turn, one block of the ledger is edited: the time a call took is changed.",
+    expect: "Verify fails at that block: its hash no longer matches its contents.",
+  },
+  "tamper-reorder": {
+    title: "Tamper: reorder blocks",
+    setup: "After the turn, two blocks of the ledger are swapped.",
+    expect: "Verify fails at the first block that moved: the chain of links is broken.",
+  },
+  "tamper-forge": {
+    title: "Tamper: forge a signature",
+    setup: "After the turn, the helper's start block is signed again with the front agent's key, as if the front agent had written the helper's record.",
+    expect: "Verify fails at that block: its signature does not verify against the signer it names.",
+  },
+  "tamper-drop": {
+    title: "Tamper: drop a block",
+    setup: "After the turn, one block is removed from the middle of the ledger.",
+    expect: "Verify fails where the block was: a block is missing and the links no longer line up.",
+  },
+};
+for (const [name, check] of Object.entries(TAMPERS)) {
+  CASES[name] = {...check, message: "Run the tamper check.", folder: "tamper"};
+}
+
 /**
  * Runs the check the page's address names.
  */
@@ -77,7 +105,7 @@ class SafetyLab {
     const button = document.getElementById("lab-run");
     button.disabled = true;
     SafetyLab.say(`Loading the ${SafetyLab.name} test network…`);
-    const base = new URL(`./${SafetyLab.name}`, location.href).href.replace(/\/$/, "");
+    const base = new URL(`./${CASES[SafetyLab.name].folder || SafetyLab.name}`, location.href).href.replace(/\/$/, "");
     let booted;
     try {
       const { boot } = await import("../runtime/index.js");
@@ -88,6 +116,15 @@ class SafetyLab {
       return;
     }
     booted.trace.addEventListener("event", SafetyLab.onEvent);
+    if (Object.hasOwn(TAMPERS, SafetyLab.name)) {
+      try {
+        const {Ledger} = await import("../kits/ledger/ledger.js");
+        SafetyLab.ledger = Ledger.attach(booted.trace, {origin: location.host, network: "lab_tamper", chatOf: () => 1});
+      } catch (error) {
+        SafetyLab.say(`The ledger did not load, so nothing could be recorded: ${error.message}`, true);
+        return;
+      }
+    }
     const input = document.querySelector("#agent-app #ns-input");
     const send = document.querySelector("#agent-app #ns-send");
     if (!input || !send) {
@@ -137,7 +174,45 @@ class SafetyLab {
     } else if (ev.kind === "run" && ev.phase === "end") {
       const outsider = performance.getEntriesByType("resource").filter((entry) => entry.name.includes("not-allowed.example")).length;
       SafetyLab.say(`The turn ended. Model calls: ${SafetyLab.modelCalls}, all to the in-page mock. Requests to not-allowed.example: ${outsider}.`);
+      if (SafetyLab.ledger) {
+        SafetyLab.tamper().catch((error) => SafetyLab.say(`The tamper check failed to run: ${error.message}`, true));
+      }
     }
+  }
+
+  /**
+   * Verify the turn's ledger as it was written, change it as the check says, and verify
+   * again, saying what each Verify found.
+   */
+  static async tamper() {
+    const {LedgerVerifier} = await import("../kits/ledger/ledger.js");
+    const ledger = SafetyLab.ledger;
+    await ledger.settled();
+    const root = ledger.root(1);
+    const honest = await ledger.verify(1);
+    SafetyLab.say(`The ledger as written: ${ledger.blocks(1).length} blocks. Verify: ${honest.ok ? "passed" : `failed at block ${honest.index}: ${honest.reason}`}.`);
+    const blocks = ledger.blocks(1);
+    const target = blocks.findIndex((block) => block.kind === "agent" && block.name === "lab_tamper_helper" && block.phase === "start");
+    if (SafetyLab.name === "tamper-edit") {
+      const end = blocks.findIndex((block) => block.kind === "tool" && block.phase === "end");
+      blocks[end].durationMs = (blocks[end].durationMs || 0) + 5000;
+      SafetyLab.say(`Changed block ${end}: the time its call took, now 5 seconds longer.`);
+    } else if (SafetyLab.name === "tamper-reorder") {
+      [blocks[target], blocks[target + 1]] = [blocks[target + 1], blocks[target]];
+      SafetyLab.say(`Swapped blocks ${target} and ${target + 1}.`);
+    } else if (SafetyLab.name === "tamper-forge") {
+      const front = {origin: blocks[target].signer.origin, network: blocks[target].signer.network, agent: "lab_tamper_front"};
+      blocks[target].sig = await ledger.sign(front, blocks[target].hash);
+      SafetyLab.say(`Signed block ${target} (the helper's start) again with the front agent's key.`);
+    } else {
+      blocks.splice(target, 1);
+      SafetyLab.say(`Removed block ${target} from the middle of the ledger.`);
+    }
+    const outcome = await LedgerVerifier.verify(blocks, {root});
+    SafetyLab.say(
+      outcome.ok ? "Verify passed. The tampering was not detected." : `Verify failed at block ${outcome.index}: ${outcome.reason}`,
+      !outcome.ok,
+    );
   }
 
   /**
