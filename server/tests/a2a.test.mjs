@@ -114,7 +114,7 @@ test("bad requests get the JSON-RPC errors, and input that breaks the schema is 
   assert.equal((await rpc({jsonrpc: "2.0", id: 1, method: "Nope", params: {}})).body.error.code, -32601);
   assert.equal((await rpc(sendMessage("estimate", {measure: "heat-pump"}))).body.error.code, -32602);
   assert.equal((await rpc(sendMessage("no_such_skill", {}))).body.error.code, -32602);
-  assert.equal((await rpc({jsonrpc: "2.0", id: 1, method: "SendMessage", params: {message: {messageId: "m", role: "ROLE_USER", parts: [{text: "hello"}]}}})).body.error.code, -32602);
+  assert.equal((await rpc({jsonrpc: "2.0", id: 1, method: "SendMessage", params: {message: {messageId: "m", role: "ROLE_USER", parts: [{data: {note: "no skill named"}, mediaType: "application/json"}]}}})).body.error.code, -32602);
 });
 
 test("tasks are not kept, and streaming, push notifications and the extended card are refused with the named errors", async () => {
@@ -137,10 +137,10 @@ test("the preflight allows Content-Type, A2A-Version and A2A-Extensions, from an
   assert.equal(post.headers.get("Access-Control-Allow-Origin"), "*");
 });
 
-test("other paths still reach the static files, and sites that do not answer A2A do not", async () => {
+test("other paths still reach the static files, and a Worker with no A2A server does not answer A2A", async () => {
   const page = await worker.fetch(new Request(`${ORIGIN}/index.html`), ENV);
   assert.equal(await page.text(), "static file");
-  const other = await worker.fetch(new Request(`${ORIGIN}/.well-known/agent-card.json`), {...ENV, SITE: "grants"});
+  const other = await worker.fetch(new Request(`${ORIGIN}/.well-known/agent-card.json`), {...ENV, SITE: "unknown-site"});
   assert.equal(await other.text(), "static file");
 });
 

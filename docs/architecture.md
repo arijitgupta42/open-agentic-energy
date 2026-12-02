@@ -148,8 +148,8 @@ fails to load.
 
 ## A2A
 
-Heatwright answers A2A 1.0 (`kits/a2a`, one source copied into every site; the other two
-sites follow). It sits beside the specification's peer protocol and replaces nothing.
+Every site answers A2A 1.0 (`kits/a2a`, one source copied into every site). It sits beside
+the specification's peer protocol and replaces nothing.
 
 - **The card.** `/.well-known/agent-card.json` is built from the site's MCP tool definitions
   (`server/a2a-sites.mjs`) and signed on each request with ES256 over RFC 8785 JSON. The
@@ -159,7 +159,16 @@ sites follow). It sits beside the specification's peer protocol and replaces not
 - **The endpoint.** `/a2a` is JSON-RPC 2.0. `SendMessage` takes a data part
   `{skill, input}`, checks the input with the MCP tool's own check, runs the tool and returns a
   final Task whose artifact holds the tool's result. A request without `A2A-Version: 1.0`
-  gets `VersionNotSupportedError`. The server keeps nothing.
+  gets `VersionNotSupportedError`. The server keeps nothing: `GetTask` and `CancelTask`
+  return `TaskNotFoundError`, `ListTasks` an empty page, and streaming, push notification
+  and extended-card methods the errors the specification names.
+- **Plain text and personal details.** A message with only text gets the list of skills (or
+  runs a skill named exactly, if it needs no input). Every text part and every string in a
+  data part is screened for the shape of an email address, a phone number or a reference
+  code (`PersonalDetails` in `kits/a2a/a2a.js`); a match returns a `TASK_STATE_REJECTED`
+  task with the reason and runs nothing. Skill schemas have no personal field and refuse
+  extra ones. The screen cannot recognise a name. A body over 16 KB gets HTTP 413, read
+  as a stream so a huge body is never held, and nothing about a request is logged.
 - **Where it runs.** In the Cloudflare Worker (`server/worker.mjs`) and under
   `npm run serve` (`scripts/serve-all.mjs`). The signing key is the Worker secret
   `A2A_SIGNING_KEY` (a private JWK); without one, as locally, a throwaway key is made in

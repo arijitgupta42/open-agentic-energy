@@ -73,6 +73,64 @@ export class A2a {
 }
 
 /**
+ * Looks for the shapes of personal details in what a caller sends. A public, read-only
+ * skill needs none, so a request that carries one is refused before any skill runs.
+ *
+ * It is a screen, not a guarantee: it catches an email address, a phone number (ten or
+ * more digits, or a plus sign and eight) and a reference code (capital letters, then
+ * digits, such as EW-DEMO-1042). It cannot recognise a name.
+ */
+export class PersonalDetails {
+  static EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+  static PHONE_PLUS = /\+\d[\d\s().-]{6,}\d/;
+  static PHONE_PLAIN = /\d[\d\s().-]{8,}\d/;
+  static REFERENCE = /\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d{3,}\b/;
+
+  /** Count the digits in the first match of a pattern. */
+  static digits(pattern, text) {
+    return (text.match(pattern) || [""])[0].replace(/\D/g, "").length;
+  }
+
+  /**
+   * Screen one piece of text.
+   *
+   * :param text: A string.
+   * :return: What it looks like ("an email address", "a phone number", "a reference code"), or null.
+   */
+  static in(text) {
+    if (PersonalDetails.EMAIL.test(text)) {
+      return "an email address";
+    }
+    if (PersonalDetails.digits(PersonalDetails.PHONE_PLUS, text) >= 8 || PersonalDetails.digits(PersonalDetails.PHONE_PLAIN, text) >= 10) {
+      return "a phone number";
+    }
+    if (PersonalDetails.REFERENCE.test(text)) {
+      return "a reference code";
+    }
+    return null;
+  }
+
+  /**
+   * Screen every string inside a value, however deep.
+   *
+   * :param value: Any JSON value.
+   * :return: What the first match looks like, or null.
+   */
+  static within(value) {
+    if (typeof value === "string") {
+      return PersonalDetails.in(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map((item) => PersonalDetails.within(item)).find(Boolean) ?? null;
+    }
+    if (value !== null && typeof value === "object") {
+      return Object.values(value).map((item) => PersonalDetails.within(item)).find(Boolean) ?? null;
+    }
+    return null;
+  }
+}
+
+/**
  * An error to send as a JSON-RPC error object.
  */
 export class A2aError extends Error {
@@ -186,13 +244,9 @@ export class A2aServer {
       if (version !== A2a.VERSION) {
         throw new A2aError("VersionNotSupportedError", `This server speaks A2A ${A2a.VERSION} only. Send the header A2A-Version: ${A2a.VERSION}.`, {requested: version ?? "none", supported: A2a.VERSION});
       }
-      const declared = Number(request.headers.get("Content-Length") || 0);
-      if (declared > A2a.MAX_BODY_BYTES) {
-        throw new A2aError("InvalidRequest", "The request is too large.");
-      }
-      const text = await request.text();
-      if (text.length > A2a.MAX_BODY_BYTES) {
-        throw new A2aError("InvalidRequest", "The request is too large.");
+      const text = await A2aServer.readBounded(request);
+      if (text === null) {
+        return A2aServer.json(413, A2aServer.failure(null, new A2aError("InvalidRequest", `The request is larger than ${A2a.MAX_BODY_BYTES} bytes.`)), A2a.CORS_RPC);
       }
       let message;
       try {
@@ -259,7 +313,22 @@ export class A2aServer {
     if (!message || message.role !== "ROLE_USER" || !Array.isArray(message.parts) || message.parts.length === 0 || typeof message.messageId !== "string" || message.messageId === "") {
       throw new A2aError("InvalidParams", "Send a message with a messageId, the role ROLE_USER and at least one part.");
     }
+    const id = crypto.randomUUID();
+    const contextId = typeof message.contextId === "string" && message.contextId !== "" ? message.contextId : crypto.randomUUID();
+    const timestamp = new Date().toISOString();
+    const found = PersonalDetails.within(message.parts.map((part) => [part?.text, part?.data]));
+    if (found) {
+      return {
+        id,
+        contextId,
+        status: {state: A2a.STATES.rejected, timestamp, message: {messageId: `${id}-rejected`, role: "ROLE_AGENT", parts: [{text: `This request looks like it holds ${found}. These skills read public data only and need no personal details, so nothing was run. Send the request again without it.`}]}},
+        metadata: {reason: "personal-details"},
+      };
+    }
     const data = message.parts.map((part) => part?.data).find((value) => value !== undefined);
+    if (data === undefined) {
+      return this.plainText(message.parts, {id, contextId, timestamp}, origin);
+    }
     if (data === null || typeof data !== "object" || Array.isArray(data) || typeof data.skill !== "string") {
       throw new A2aError("InvalidParams", `Send a data part like {"skill": "<id>", "input": {...}}. Skills: ${[...this.skills.keys()].join(", ")}.`);
     }
@@ -272,9 +341,48 @@ export class A2aServer {
     if (problem) {
       throw new A2aError("InvalidParams", problem, {skill: skill.id});
     }
-    const id = crypto.randomUUID();
-    const contextId = typeof message.contextId === "string" && message.contextId !== "" ? message.contextId : crypto.randomUUID();
-    const timestamp = new Date().toISOString();
+    return this.runSkill(skill, input, {id, contextId, timestamp}, origin);
+  }
+
+  /**
+   * Answer a message that holds only text. Text that names a skill taking no input runs
+   * it; any other text gets the list of skills and how to call one.
+   *
+   * :param parts: The message's parts.
+   * :param task: {id, contextId, timestamp} for the Task.
+   * :param origin: The site's origin.
+   * :return: The Task.
+   */
+  async plainText(parts, task, origin) {
+    const text = parts.map((part) => part?.text).filter((value) => typeof value === "string").join(" ").trim();
+    const named = this.skills.get(text.toLowerCase().replace(/[\s-]+/g, "_"));
+    if (named && !(named.inputSchema?.required || []).length) {
+      return this.runSkill(named, {}, task, origin);
+    }
+    const listing = {
+      ok: true,
+      note: 'No skill matched that text. Send a data part like {"skill": "<id>", "input": {...}} to run one.',
+      skills: [...this.skills.values()].map((skill) => ({id: skill.id, name: skill.name, description: skill.description, inputSchema: skill.inputSchema})),
+    };
+    return {
+      ...task,
+      status: {state: A2a.STATES.completed, timestamp: task.timestamp},
+      artifacts: [{artifactId: `${task.id}-skills`, name: "skills", parts: [{data: listing, mediaType: "application/json"}]}],
+      metadata: {skills: [...this.skills.keys()]},
+    };
+  }
+
+  /**
+   * Run one skill and describe the outcome as a final Task.
+   *
+   * :param skill: The skill.
+   * :param input: Its validated input.
+   * :param task: {id, contextId, timestamp}.
+   * :param origin: The site's origin.
+   * :return: The Task: completed with the answer, or failed with a short message.
+   */
+  async runSkill(skill, input, task, origin) {
+    const {id, contextId, timestamp} = task;
     try {
       const result = await skill.run(input, {origin});
       return {
@@ -292,6 +400,43 @@ export class A2aServer {
         metadata: {skill: skill.id},
       };
     }
+  }
+
+  /**
+   * Read a request body, stopping once it passes the limit so a huge body is never held.
+   *
+   * :param request: A standard Request.
+   * :return: The text, or null when the body is over A2a.MAX_BODY_BYTES.
+   */
+  static async readBounded(request) {
+    if (Number(request.headers.get("Content-Length") || 0) > A2a.MAX_BODY_BYTES) {
+      return null;
+    }
+    if (!request.body) {
+      return "";
+    }
+    const reader = request.body.getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) {
+        break;
+      }
+      size += value.byteLength;
+      if (size > A2a.MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
   }
 
   /**

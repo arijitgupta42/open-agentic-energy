@@ -101,11 +101,13 @@ visitor ─ page ─ App.page (state + operations) ─ site actions (website_*)
 | Signed Agent Card | Lets a client check the card came from the site | ES256 JWS over RFC 8785 JSON (`a2a-jws.js`); `kid` is an RFC 7638 thumbprint; key set at `/.well-known/jwks.json` |
 | Skills | What a client can ask | One per MCP tool, same schema and same data and rules modules (`server/a2a-sites.mjs`) |
 | Signing key | Proves the card's origin | Worker secret `A2A_SIGNING_KEY`; a throwaway made in memory locally |
-| Official A2A JS SDK | Proves real interoperability | Dev dependency only; used in `server/tests/a2a.test.mjs` |
+| Official A2A JS SDK | Proves real interoperability | Dev dependency only; used in `server/tests/a2a.test.mjs` and `a2a-sites.test.mjs` |
 
-Today only Heatwright answers A2A.
+All three sites answer A2A. Plain text gets the skill list; a request holding an email
+address, phone number or reference code is rejected (`PersonalDetails`); a body over 16 KB
+is refused.
 
 ## Planned (spec issue #30)
 
-- **More of A2A**: the same server on the other two sites, an LLM-backed skill, signed
+- **More of A2A**: an LLM-backed skill, signed
   receipts, and A2A calls between sites beside the load-and-run-locally protocol.
