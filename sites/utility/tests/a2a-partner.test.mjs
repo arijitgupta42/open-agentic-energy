@@ -8,6 +8,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "../../../server/worker.mjs";
+import { A2aJws } from "../kits/a2a/a2a-jws.js";
+import { A2aReceipt } from "../kits/a2a/a2a-receipt.js";
+import { Ledger, LedgerVerifier } from "../kits/ledger/ledger.js";
 import { ActionRegistry } from "../runtime/actions.js";
 import { AgentNetwork } from "../runtime/kernel.js";
 import { runAgent } from "../runtime/runner.js";
@@ -43,7 +46,8 @@ async function read(name) {
  * :return: {requests, consents, notes, trace, turn}: what the page sent and was asked.
  */
 function wire(options = {}) {
-  const wired = {requests: [], consents: [], notes: [], trace: new TraceBus(), turn: options.turn ?? "turn-1"};
+  const wired = {requests: [], consents: [], notes: [], calls: [], trace: new TraceBus(), turn: options.turn ?? "turn-1"};
+  wired.ledger = new Ledger({origin: new URL(BASE).host, network: NETWORK, chatOf: () => 1});
   const inProcess = async (url, init = {}) => {
     wired.requests.push({url: String(url), method: init.method || "GET", headers: {...(init.headers || {})}, body: init.body ?? null, credentials: init.credentials});
     return worker.fetch(new Request(url, init), {SITE: "installer", ASSETS});
@@ -62,6 +66,11 @@ function wire(options = {}) {
     note: (fields) => {
       wired.notes.push(fields);
       wired.trace.note("a2a", fields);
+    },
+    // As site.js does: the finished call goes to the ledger.
+    record: (call) => {
+      wired.calls.push(call);
+      wired.ledger.observeA2a(call);
     },
   });
   return wired;
@@ -328,4 +337,117 @@ test("a declined or refused A2A call shows as stopped in the graph, with the rea
   assert.ok(call.consent.includes(`You declined contact with ${host}`), call.consent);
   const activity = SwarmGraph.activity(turns[0]);
   assert.equal(SwarmGraph.siteStatus("heatwright_installers", "emberwick_energy", activity), "partner · declined");
+});
+
+/** The ledger's A2A block, once the ledger has written everything. */
+async function a2aBlock(wired) {
+  await wired.ledger.settled();
+  return wired.ledger.blocks(1).find((block) => block.kind === "a2a");
+}
+
+/** A fetch wrapper that changes the partner's reply to SendMessage. */
+function altering(change) {
+  return (inProcess) => async (url, init) => {
+    const response = await inProcess(url, init);
+    if (init?.method !== "POST") {
+      return response;
+    }
+    const body = await response.json();
+    await change(body.result.task);
+    return new Response(JSON.stringify(body), {status: 200});
+  };
+}
+
+test("the receipt path end to end: the card key verifies the receipt, the ledger holds it, and the export checks again", async () => {
+  const wired = wire();
+  const {model} = await ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify(ESTIMATE)}, wired);
+  const answer = reply(model, 1).result;
+  assert.equal(answer.ok, true);
+  assert.equal(answer.receipt.verified, true);
+  const block = await a2aBlock(wired);
+  assert.equal(block.kind, "a2a");
+  assert.equal(block.name, "estimate");
+  assert.equal(block.peerOrigin, new URL((await heatwright()).url).host);
+  assert.deepEqual(block.verification.card, {ok: true});
+  assert.equal(block.verification.receipt.ok, true);
+  // The key in the block is the one in Heatwright's card, and its thumbprint names it.
+  const jwks = wired.requests.find((request) => request.url.endsWith("/jwks.json"));
+  assert.ok(jwks, "the key set was read from the partner's own origin");
+  assert.equal(block.partnerKid, answer.receipt.key);
+  assert.equal(await A2aJws.thumbprint(block.partnerKey), block.partnerKid);
+  const exported = wired.ledger.export(1, {contents: true});
+  const checked = await LedgerVerifier.verifyExport(exported);
+  assert.equal(checked.ok, true);
+  assert.deepEqual(checked.receipts, {ok: true, calls: 1, rechecked: 1, failedAsRecorded: 0});
+  // The Task and receipt kept beside the block are Heatwright's real answer.
+  const kept = exported.blocks.find((entry) => entry.kind === "a2a").plain;
+  assert.equal(kept.task.artifacts[0].parts[0].data.estimate.priceRange, "£9,200 to £11,200");
+  assert.equal(kept.request.parts[0].data.skill, "estimate");
+  assert.deepEqual(kept.receipt, kept.task.metadata[A2aReceipt.URI]);
+});
+
+test("a tampered Task is reported as a failed verification to the agent and in the block, and its answer is not used", async () => {
+  const wired = wire({fetcher: altering((task) => { task.artifacts[0].parts[0].data.estimate.priceRange = "£1 to £2"; })});
+  const {model} = await ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify(ESTIMATE)}, wired);
+  const body = reply(model, 1).result;
+  assert.equal(body.ok, false);
+  assert.match(body.reason, /receipt that did not verify \(The Task was changed after it was signed/);
+  assert.match(body.reason, /answer was not used/);
+  assert.equal(body.answer, undefined, "the altered answer never reaches the agent");
+  const block = await a2aBlock(wired);
+  assert.equal(block.verification.receipt.ok, false);
+  assert.equal(block.status, "error");
+  assert.equal((await wired.ledger.verify(1)).ok, true, "the chain verifies: the failure is on the record");
+  assert.equal((await LedgerVerifier.verifyExport(wired.ledger.export(1, {contents: true}))).receipts.failedAsRecorded, 1);
+});
+
+test("a receipt signed by another key than the card's is a key mismatch, reported the same way", async () => {
+  const stranger = await A2aJws.generate();
+  const wired = wire({
+    fetcher: altering(async (task) => {
+      const bare = A2aReceipt.bare(task);
+      const message = JSON.parse(wired.requests.find((request) => request.method === "POST").body).params.message;
+      const forged = await A2aReceipt.attach(bare, message, stranger, "https://heatwright.example");
+      task.metadata = forged.metadata;
+    }),
+  });
+  const {model} = await ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify(ESTIMATE)}, wired);
+  const body = reply(model, 1).result;
+  assert.equal(body.ok, false);
+  assert.match(body.reason, /different key than the one given/);
+  const block = await a2aBlock(wired);
+  assert.equal(block.verification.receipt.ok, false);
+  assert.match(block.verification.receipt.reason, /different key/);
+});
+
+test("a Task with no receipt is refused, and a card that does not verify is recorded with no message sent", async () => {
+  const bare = wire({fetcher: altering((task) => { delete task.metadata; })});
+  const {model} = await ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify(ESTIMATE)}, bare);
+  assert.match(reply(model, 1).result.reason, /Task carries no receipt/);
+  assert.equal((await a2aBlock(bare)).verification.receipt.ok, false);
+  const forged = wire({
+    fetcher: (inProcess) => async (url, init) => {
+      const response = await inProcess(url, init);
+      if (String(url).endsWith("/agent-card.json")) {
+        const card = await response.json();
+        card.name = "Not Heatwright";
+        return new Response(JSON.stringify(card), {status: 200});
+      }
+      return response;
+    },
+  });
+  await A2aPartner.ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify(ESTIMATE)});
+  const block = await a2aBlock(forged);
+  assert.equal(block.verification.card.ok, false);
+  assert.match(block.verification.card.reason, /signature does not verify/);
+  assert.equal(forged.requests.filter((request) => request.method === "POST").length, 0, "no message was sent");
+});
+
+test("a declined call and a refused request leave no A2A block: nothing was contacted", async () => {
+  const declined = wire({decision: "decline"});
+  await A2aPartner.ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify(ESTIMATE)});
+  assert.equal(await a2aBlock(declined), undefined);
+  const refused = wire();
+  await A2aPartner.ask({partner: "heatwright_installers", skill: "estimate", data: JSON.stringify({measure: "heat-pump", note: "sam@example.com"})});
+  assert.equal(await a2aBlock(refused), undefined);
 });

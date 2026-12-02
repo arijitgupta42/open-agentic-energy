@@ -15,6 +15,7 @@
 //   ledger.blocks(chatId);                // the chain, genesis first
 //   await ledger.verify(chatId);          // {ok, index, reason}
 import { Jcs } from "./jcs.js";
+import { A2aReceipt } from "../a2a/a2a-receipt.js";
 import { LedgerCrypto, LedgerMerkle, LedgerVerifier } from "./ledger-verify.js";
 
 export { Jcs, LedgerCrypto, LedgerMerkle, LedgerVerifier };
@@ -258,6 +259,30 @@ export class Ledger {
       .catch((error) => {
         this.errors.push(error);
       });
+  }
+
+  /**
+   * Record a call to a partner's A2A server: the request, the Task that came back, its
+   * receipt, the partner's key (taken from its Agent Card) and its thumbprint, and each
+   * verification result. The request, Task and receipt are kept as salted digests; the key,
+   * the thumbprint and the results are public fields, so they are hashed with the block.
+   * The runtime key signs it: the page saw the call, and checked the partner's receipt.
+   *
+   * :param call: {partner: {host}, skill, status, error, key, kid, message, task, receipt,
+   *   verification: {card: {ok, reason?}, receipt: {ok, reason?}}}.
+   */
+  observeA2a(call) {
+    this.observe("a2a", {
+      name: call.skill,
+      phase: "end",
+      peerOrigin: call.partner?.host ?? null,
+      status: call.status,
+      error: call.error ?? null,
+      partnerKid: call.kid ?? null,
+      partnerKey: call.key ? {kty: call.key.kty, crv: call.key.crv, x: call.key.x, y: call.key.y} : null,
+      verification: call.verification,
+      extensions: [A2aReceipt.URI],
+    }, {request: call.message ?? null, task: call.task ?? null, receipt: call.receipt ?? null});
   }
 
   /**

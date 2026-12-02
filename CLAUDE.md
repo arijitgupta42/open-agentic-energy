@@ -120,7 +120,8 @@ switch that would otherwise refuse.
 14. **A2A** (`kits/a2a`, `server/a2a-sites.mjs`). A site's A2A skills mirror its read-only MCP
     tools: the same schemas, the same data and rules modules, and no other capability. A
     request carries no credential and no personal detail; the server keeps no task and logs
-    no request content. Answers are signed. The visitor's key is never sent to an A2A
+    no request content. Answers are signed: each Task carries a receipt, checked against
+    the key in the partner's own Agent Card, and the caller's ledger holds it. The visitor's key is never sent to an A2A
     server, and the visitor sees a consent card before each A2A call to another origin.
     The A2A signing key is a Worker secret, never a file; locally it is a throwaway made in
     memory. A2A sits beside the specification's load-and-run-locally protocol: it never

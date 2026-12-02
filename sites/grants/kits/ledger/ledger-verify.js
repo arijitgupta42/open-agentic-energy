@@ -4,6 +4,8 @@
 // command-line verifier import this one module, so they cannot disagree. It needs only
 // WebCrypto (the browser, and Node 22 or newer). Dependency-free.
 import { Jcs } from "./jcs.js";
+import { A2aJws } from "../a2a/a2a-jws.js";
+import { A2aReceipt } from "../a2a/a2a-receipt.js";
 
 /**
  * Hashes, digests and signature checks shared by the writer and the verifier.
@@ -185,7 +187,57 @@ export class LedgerVerifier {
         return mismatch;
       }
     }
-    return {...outcome, contents: Boolean(document.includesContents)};
+    const receipts = await LedgerVerifier.verifyReceipts(document.blocks);
+    if (!receipts.ok) {
+      return receipts;
+    }
+    return {...outcome, contents: Boolean(document.includesContents), receipts};
+  }
+
+  /**
+   * Check the blocks of A2A calls. Each names the partner's key by its thumbprint, and the
+   * key itself, which came from the partner's Agent Card: the thumbprint must be that key's.
+   * With contents, the receipt on each Task is verified again against that key, and the
+   * result must be what the block recorded at the time. A call recorded as failed, and
+   * failing again, is correct, not a fault: the ledger reported the failure honestly.
+   *
+   * :param blocks: The chain, with plain values when the export has them.
+   * :return: {ok: true, calls, rechecked, failedAsRecorded} or {ok: false, index, reason}.
+   *   calls counts the A2A blocks; rechecked those whose receipt could be checked again.
+   */
+  static async verifyReceipts(blocks) {
+    const found = {ok: true, calls: 0, rechecked: 0, failedAsRecorded: 0};
+    for (const block of blocks) {
+      if (block.kind !== "a2a") {
+        continue;
+      }
+      found.calls += 1;
+      const fail = (reason) => ({ok: false, index: block.index, reason});
+      if (block.partnerKey) {
+        if (await A2aJws.thumbprint(block.partnerKey) !== block.partnerKid) {
+          return fail("The partner's key in the block is not the key its thumbprint names.");
+        }
+      }
+      const recorded = block.verification?.receipt?.ok === true;
+      if (!block.plain || block.plain.task == null || block.plain.request == null || !block.partnerKey) {
+        continue;
+      }
+      const {task, request, receipt} = block.plain;
+      if (receipt != null && Jcs.canonicalize(receipt) !== Jcs.canonicalize(task?.metadata?.[A2aReceipt.URI] ?? null)) {
+        return fail("The receipt kept beside the call is not the one on its Task.");
+      }
+      const verdict = await A2aReceipt.verify(task, request, block.partnerKey);
+      if (verdict.ok !== recorded) {
+        return fail(recorded
+          ? `The call was recorded with a verified receipt, but checking it again fails: ${verdict.reason}`
+          : "The call was recorded with a receipt that failed to verify, but it verifies now: the record or the receipt was changed.");
+      }
+      found.rechecked += 1;
+      if (!verdict.ok) {
+        found.failedAsRecorded += 1;
+      }
+    }
+    return found;
   }
 
   /**
@@ -196,12 +248,12 @@ export class LedgerVerifier {
    */
   static async verifyContents(blocks) {
     for (const block of blocks) {
-      for (const field of ["args", "result"]) {
-        if (block.plain && block.plain[field] !== undefined) {
-          const digest = await LedgerCrypto.digest(block.plain[field], block.plain[`${field}Salt`]);
-          if (digest !== block[`${field}Digest`]) {
-            return {ok: false, index: block.index, reason: `The plain ${field} does not match the digest in the block: the contents were changed.`};
-          }
+      // Every value kept beside a block has its own digest in the block: args and result for
+      // a span, and for an A2A call the request, the Task and the receipt.
+      for (const field of Object.keys(block.plain || {}).filter((name) => !name.endsWith("Salt"))) {
+        const digest = await LedgerCrypto.digest(block.plain[field], block.plain[`${field}Salt`]);
+        if (digest !== block[`${field}Digest`]) {
+          return {ok: false, index: block.index, reason: `The plain ${field} does not match the digest in the block: the contents were changed.`};
         }
       }
     }

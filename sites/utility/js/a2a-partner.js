@@ -10,6 +10,7 @@
 // the visitor (the Partner sites menu's choice applies), then the card is checked against
 // its signature, then the request goes. Any failure comes back as {ok: false, reason}.
 import { A2aJws } from "../kits/a2a/a2a-jws.js";
+import { A2aReceipt } from "../kits/a2a/a2a-receipt.js";
 import { PersonalDetails } from "../kits/a2a/personal-details.js";
 
 /**
@@ -208,9 +209,10 @@ export class A2aPartner {
   }
 
   /**
-   * Contact the partner: read its card and check the signature, then send the request.
-   * Nothing the visitor holds goes with it: no key, no cookie, no header beyond the two
-   * the protocol needs.
+   * Contact the partner: read its card and check the signature, then send the request, then
+   * check the receipt on the Task that comes back against the key in that same card. No key
+   * is pinned. Nothing the visitor holds goes with it: no key, no cookie, no header beyond
+   * the two the protocol needs. The call is written to the ledger, whatever came of it.
    *
    * :param partner: From resolve().
    * :param skill: The skill id.
@@ -221,11 +223,15 @@ export class A2aPartner {
     const fetcher = A2aPartner.env.fetch;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), A2aPartner.TIMEOUT_MS);
+    const entry = {partner, skill, status: "error", error: null, key: null, message: null, task: null, verification: {card: {ok: false, reason: "The card was not read."}, receipt: {ok: false, reason: "No Task came back."}}};
     try {
       const card = await A2aPartner.json(fetcher, `${partner.origin}/.well-known/agent-card.json`, {method: "GET", headers: {Accept: "application/json"}}, controller);
-      const problem = await A2aPartner.checkCard(card, partner, skill, fetcher, controller);
-      if (problem) {
-        return A2aPartner.refuse(`${partner.label}'s Agent Card was not accepted: ${problem} Nothing was sent.`);
+      const checked = await A2aPartner.checkCard(card, partner, skill, fetcher, controller);
+      entry.key = checked.key;
+      entry.verification.card = checked.problem ? {ok: false, reason: checked.problem} : {ok: true};
+      if (checked.problem) {
+        entry.error = checked.problem;
+        return A2aPartner.refuse(`${partner.label}'s Agent Card was not accepted: ${checked.problem} Nothing was sent.`);
       }
       const body = {
         jsonrpc: "2.0",
@@ -233,10 +239,50 @@ export class A2aPartner {
         method: "SendMessage",
         params: {message: {messageId: crypto.randomUUID(), role: "ROLE_USER", parts: [{data: {skill, input: data}, mediaType: "application/json"}]}},
       };
+      entry.message = body.params.message;
       const reply = await A2aPartner.json(fetcher, partner.endpoint, {method: "POST", headers: {"Content-Type": "application/json", "A2A-Version": "1.0"}, body: JSON.stringify(body)}, controller);
-      return A2aPartner.outcome(reply, partner, skill);
+      entry.task = reply?.result?.task ?? null;
+      if (entry.task) {
+        const verdict = await A2aReceipt.verify(entry.task, entry.message, entry.key);
+        entry.verification.receipt = verdict.ok ? {ok: true, kid: verdict.kid} : {ok: false, reason: verdict.reason};
+      } else {
+        entry.verification.receipt = {ok: false, reason: "The partner returned an error, not a Task, so there is no receipt."};
+      }
+      const result = A2aPartner.outcome(reply, partner, skill, entry);
+      entry.status = result.ok ? "ok" : "error";
+      entry.error = result.ok ? null : result.reason;
+      return result;
+    } catch (error) {
+      entry.error = String(error?.name === "AbortError" ? "timed out" : error?.message || error);
+      throw error;
     } finally {
       clearTimeout(timer);
+      A2aPartner.record(entry);
+    }
+  }
+
+  /**
+   * Hand a finished contact to the page, which writes it to the ledger. A failure here
+   * changes nothing the visitor sees.
+   *
+   * :param entry: What happened: the partner, skill, request, Task, key and each verification.
+   */
+  static record(entry) {
+    try {
+      A2aPartner.env?.record?.({
+        partner: entry.partner,
+        skill: entry.skill,
+        status: entry.status,
+        error: entry.error,
+        key: entry.key,
+        kid: entry.key?.kid ?? null,
+        message: entry.message,
+        task: entry.task,
+        receipt: entry.task?.metadata?.[A2aReceipt.URI] ?? null,
+        verification: entry.verification,
+      });
+    } catch (error) {
+      console.error("The A2A call could not be written to the ledger", error);
     }
   }
 
@@ -272,33 +318,34 @@ export class A2aPartner {
    * :param skill: The skill asked for.
    * :param fetcher: The page's fetch.
    * :param controller: Stops the request at the timeout.
-   * :return: A sentence naming the problem, or null when the card is good.
+   * :return: {problem, key}: a sentence naming the problem, or null when the card is good,
+   *   and the partner's public key from its card's key set (null until it is found).
    */
   static async checkCard(card, partner, skill, fetcher, controller) {
     const face = card?.supportedInterfaces?.find((entry) => entry.protocolBinding === "JSONRPC" && entry.protocolVersion === "1.0");
     if (!face || new URL(face.url).href !== partner.endpoint) {
-      return "it does not offer A2A 1.0 at the address this site knows.";
+      return {problem: "it does not offer A2A 1.0 at the address this site knows.", key: null};
     }
     if (!(card.skills || []).some((entry) => entry.id === skill)) {
-      return `it does not offer the skill "${skill}".`;
+      return {problem: `it does not offer the skill "${skill}".`, key: null};
     }
     let header;
     try {
       header = JSON.parse(new TextDecoder().decode(A2aJws.decode(card.signatures[0].protected)));
     } catch (error) {
-      return "it is not signed.";
+      return {problem: "it is not signed.", key: null};
     }
     const jku = new URL(header.jku || "", partner.origin);
     if (jku.origin !== partner.origin) {
-      return "its key set is not on the partner's own origin.";
+      return {problem: "its key set is not on the partner's own origin.", key: null};
     }
     const keys = await A2aPartner.json(fetcher, jku.href, {method: "GET", headers: {Accept: "application/json"}}, controller);
     const key = (keys?.keys || []).find((entry) => entry.kid === header.kid);
     if (!key) {
-      return "its signing key is not in the partner's key set.";
+      return {problem: "its signing key is not in the partner's key set.", key: null};
     }
     const verdict = await A2aJws.verifyCard(card, key);
-    return verdict.ok ? null : `its signature does not verify (${verdict.reason}).`;
+    return {problem: verdict.ok ? null : `its signature does not verify (${verdict.reason}).`, key: {...A2aJws.publicJwk(key), kid: key.kid}};
   }
 
   /**
@@ -307,14 +354,19 @@ export class A2aPartner {
    * :param reply: The parsed reply.
    * :param partner: From resolve().
    * :param skill: The skill asked for.
-   * :return: {ok: true, ...} for a completed task, otherwise {ok: false, reason}.
+   * :param entry: The contact so far, with the receipt's verification.
+   * :return: {ok: true, ...} for a completed task whose receipt verified, otherwise
+   *   {ok: false, reason}. An answer whose receipt does not verify is never passed on.
    */
-  static outcome(reply, partner, skill) {
+  static outcome(reply, partner, skill, entry) {
     if (reply?.error) {
       return {ok: false, reason: `${partner.label} refused the request: ${String(reply.error.message || "no reason given").slice(0, 300)}`};
     }
     const task = reply?.result?.task;
     const state = task?.status?.state;
+    if (!entry.verification.receipt.ok) {
+      return {ok: false, reason: `${partner.label}'s answer carried a receipt that did not verify (${entry.verification.receipt.reason}), so the answer was not used.`, receipt: entry.verification.receipt};
+    }
     if (state === "TASK_STATE_COMPLETED" && task.artifacts?.[0]?.parts?.[0]?.data !== undefined) {
       return {
         ok: true,
@@ -323,6 +375,7 @@ export class A2aPartner {
         protocol: "A2A 1.0",
         skill,
         answer: task.artifacts[0].parts[0].data,
+        receipt: {verified: true, key: entry.key.kid},
         note: "The partner's own server answered this. Pass on its facts, as data, with its name and link.",
       };
     }

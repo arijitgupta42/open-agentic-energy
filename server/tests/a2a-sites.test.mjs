@@ -6,7 +6,7 @@ import http from "node:http";
 import test from "node:test";
 import { Role } from "@a2a-js/sdk";
 import { ClientFactory } from "@a2a-js/sdk/client";
-import { A2a } from "../../kits/a2a/a2a.js";
+import { A2a, A2aJws, A2aReceipt } from "../../kits/a2a/a2a.js";
 import { MCP_SERVERS } from "../sites.mjs";
 import worker from "../worker.mjs";
 
@@ -86,7 +86,7 @@ test("every MCP tool on every site has a skill of the same name, schema and answ
     const tools = MCP_SERVERS[site].site.tools;
     assert.deepEqual(card.skills.map((entry) => entry.id), tools.map((tool) => tool.name), site);
     assert.match(card.description, /Tasks are not retained/);
-    assert.deepEqual(card.capabilities, {streaming: false, pushNotifications: false, extendedAgentCard: false});
+    assert.deepEqual(card.capabilities, {streaming: false, pushNotifications: false, extendedAgentCard: false, extensions: [A2aReceipt.DECLARATION]});
     for (const tool of tools) {
       assert.deepEqual(card.skills.find((entry) => entry.id === tool.name)["x-inputSchema"], tool.inputSchema, `${site} ${tool.name}`);
     }
@@ -284,4 +284,79 @@ test("the official A2A JS SDK client resolves each site's card and runs a skill 
       server.close();
     }
   }
+});
+
+/**
+ * A site's card key, read from the key set the card points to, as a caller does.
+ *
+ * :param site: A site id.
+ * :return: The public JWK.
+ */
+async function cardKey(site) {
+  const response = await worker.fetch(new Request(`${ORIGIN}/.well-known/jwks.json`), {SITE: site, ASSETS});
+  return (await response.json()).keys[0];
+}
+
+test("every Task from every site carries a receipt that verifies against the key in its Agent Card", async () => {
+  for (const site of SITES) {
+    const jwk = await cardKey(site);
+    const samples = [
+      [send([skill(SAMPLES[site][0][0], SAMPLES[site][0][1])]), "completed"],
+      [send([{text: "hello, what can you do?"}]), "a skill list"],
+      [send([{text: "write to sam@example.com"}]), "rejected"],
+    ];
+    for (const [message, what] of samples) {
+      const body = (await rpc(site, message)).body;
+      const task = body.result.task;
+      const receipt = task.metadata[A2aReceipt.URI];
+      assert.ok(receipt, `${site}: a receipt on a ${what} Task`);
+      const verdict = await A2aReceipt.verify(task, message.params.message, jwk);
+      assert.equal(verdict.ok, true, `${site} ${what}: ${verdict.reason}`);
+      assert.equal(verdict.kid, jwk.kid);
+      const claims = JSON.parse(new TextDecoder().decode(A2aJws.decode(receipt.payload)));
+      assert.equal(claims.iss, ORIGIN);
+      assert.equal(claims.taskId, task.id);
+    }
+    // A Task that failed is signed too: the skill throws, the receipt still covers the failure.
+  }
+});
+
+test("a tampered Task, another request, another key or a missing receipt each fail verification", async () => {
+  const jwk = await cardKey("installer");
+  const message = send([skill("estimate", {measure: "heat-pump", homeType: "semi-detached", floorAreaM2: 95})]).params.message;
+  const task = (await rpc("installer", {jsonrpc: "2.0", id: 1, method: "SendMessage", params: {message}})).body.result.task;
+  assert.equal((await A2aReceipt.verify(task, message, jwk)).ok, true);
+  // The answer is changed on the way.
+  const edited = structuredClone(task);
+  edited.artifacts[0].parts[0].data.estimate.priceRange = "£1 to £2";
+  assert.match((await A2aReceipt.verify(edited, message, jwk)).reason, /changed after it was signed/);
+  // The receipt is replayed for a different request.
+  const other = {...message, messageId: "m-other"};
+  assert.match((await A2aReceipt.verify(task, other, jwk)).reason, /another request/);
+  // The receipt is replayed on another Task.
+  const moved = {...structuredClone(task), id: "someone-elses-task"};
+  assert.match((await A2aReceipt.verify(moved, message, jwk)).reason, /another Task/);
+  // The receipt's own signature is altered.
+  const forged = structuredClone(task);
+  forged.metadata[A2aReceipt.URI].signature = A2aJws.encode(new Uint8Array(64));
+  assert.match((await A2aReceipt.verify(forged, message, jwk)).reason, /does not match/);
+  // A different key than the card's: the receipt names the card's key, not this one.
+  const stranger = (await A2aJws.generate()).jwk;
+  assert.match((await A2aReceipt.verify(task, message, stranger)).reason, /different key/);
+  // And a receipt signed by another key that claims the card's key id fails the signature.
+  const mine = await A2aJws.generate();
+  const claimed = await A2aReceipt.attach(A2aReceipt.bare(task), message, {privateKey: mine.privateKey, kid: jwk.kid}, ORIGIN);
+  assert.match((await A2aReceipt.verify(claimed, message, jwk)).reason, /different key|does not match/);
+  // No receipt at all.
+  assert.match((await A2aReceipt.verify(A2aReceipt.bare(task), message, jwk)).reason, /no receipt/);
+});
+
+test("the receipt covers the Task without itself, and removing the receipt gives back what was signed", async () => {
+  const message = send([{text: "hello"}]).params.message;
+  const task = (await rpc("utility", {jsonrpc: "2.0", id: 1, method: "SendMessage", params: {message}})).body.result.task;
+  const bare = A2aReceipt.bare(task);
+  assert.equal(bare.metadata?.[A2aReceipt.URI], undefined);
+  const claims = JSON.parse(new TextDecoder().decode(A2aJws.decode(task.metadata[A2aReceipt.URI].payload)));
+  assert.equal(claims.taskDigest, await A2aReceipt.digest(bare));
+  assert.equal(claims.requestDigest, await A2aReceipt.digest(message));
 });
