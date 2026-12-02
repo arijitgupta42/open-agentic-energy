@@ -23,7 +23,7 @@ const BASE = "http://localhost:8080";
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), `${BASE}/`);
 globalThis.Option = StubOption;
 const { registerActions } = await import("../site-actions.js");
-const { A2aPartner } = await import("../js/a2a-partner.js");
+const { A2aPartner } = await import("../kits/a2a/a2a-partner.js");
 const { AnswerPath } = await import("../js/answer-path.js");
 const { SwarmGraph } = await import("../js/swarm-graph.js");
 

@@ -1,4 +1,6 @@
-// The assistant's calls to a partner site over A2A 1.0 (the website_ask_partner_a2a action).
+// Copyright 2026 Open Agentic Energy contributors. Licensed under the Apache License, Version 2.0.
+//
+// An agentic-web page's calls to a partner site over A2A 1.0 (the website_ask_partner_a2a action).
 //
 // The specification's way to use a partner is to load its published network and run it in
 // this browser. A2A is the other way, beside it: this page sends one skill request to the
@@ -9,9 +11,9 @@
 // Every refusal comes before any network contact. Then the runtime's own consent card asks
 // the visitor (the Partner sites menu's choice applies), then the card is checked against
 // its signature, then the request goes. Any failure comes back as {ok: false, reason}.
-import { A2aJws } from "../kits/a2a/a2a-jws.js";
-import { A2aReceipt } from "../kits/a2a/a2a-receipt.js";
-import { PersonalDetails } from "../kits/a2a/personal-details.js";
+import { A2aJws } from "./a2a-jws.js";
+import { A2aReceipt } from "./a2a-receipt.js";
+import { PersonalDetails } from "./personal-details.js";
 
 /**
  * Asks a partner site's A2A server for one skill's answer.
@@ -38,6 +40,32 @@ export class A2aPartner {
 
   /** What this visitor message has used: {turn, total, peers}. */
   static used = {turn: null, total: 0, peers: new Map()};
+
+  /**
+   * The site action that lets the assistant ask a partner over A2A. Every site registers it
+   * as it is, so the three pages cannot differ.
+   *
+   * :return: The action definition for the runtime's registry.
+   */
+  static action() {
+    return {
+      name: "ask_partner_a2a",
+      description: "Ask a partner site one question over A2A 1.0: its own server runs one of its skills and answers. The browser first asks the visitor, on a card that shows the whole request. The request must be under 140 characters and hold no names, emails, phone numbers or reference codes. At most one call per partner and four per message. Returns the partner's answer, or ok false with a reason: a refusal, a decline or a failure, and nothing was changed.",
+      effect: "read",
+      timeoutMs: 20000,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["partner", "skill", "data"],
+        properties: {
+          partner: {type: "string", maxLength: 64, description: "The partner's network name, such as heatwright_installers."},
+          skill: {type: "string", maxLength: 64, description: "The id of one of the partner's skills, such as estimate."},
+          data: {type: "string", maxLength: 400, description: "The skill's input as JSON text of an object, such as {\"measure\":\"heat-pump\",\"homeType\":\"semi-detached\",\"floorAreaM2\":95}."},
+        },
+      },
+      execute: (args) => A2aPartner.ask(args),
+    };
+  }
 
   /**
    * Wire the class to the page.

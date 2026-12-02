@@ -4,6 +4,7 @@
 //
 // Every action wraps a method of the running page (App.page in js/app.js), which the
 // page's own buttons and forms also call. No business rule is copied here.
+import { A2aPartner } from "./kits/a2a/a2a-partner.js";
 import { App } from "./js/app.js";
 import { InstallData } from "./js/install-data.js";
 
@@ -23,6 +24,7 @@ class SiteActions {
     actions.register(SiteActions.readStateAction());
     actions.register(SiteActions.setEstimateAction());
     actions.register(SiteActions.requestSurveyAction());
+    actions.register(A2aPartner.action());
   }
 
   /**

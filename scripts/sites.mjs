@@ -34,7 +34,7 @@ export class Sites {
     {
       id: "installer",
       network: "heatwright_installers",
-      originFiles: ["heatwright_installers.hocon", "agent-manifest.json", "js/partner-links.js", "_headers"],
+      originFiles: ["heatwright_installers.hocon", "agent-manifest.json", "links.json", "js/partner-links.js", "_headers"],
     },
     {
       id: "grants",
