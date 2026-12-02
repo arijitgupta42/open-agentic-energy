@@ -212,6 +212,10 @@ export class LedgerView {
     if (block.kind === "stop") {
       return `stop ${block.name}${inferred}`;
     }
+    if (block.kind === "a2a") {
+      const receipt = block.verification?.receipt?.ok ? "receipt verified" : "receipt FAILED";
+      return `a2a ${block.name} ${block.phase} (${block.verification?.card?.ok ? receipt : "card FAILED"})`;
+    }
     if (block.phase) {
       return `${block.kind} ${block.name} ${block.phase}`;
     }

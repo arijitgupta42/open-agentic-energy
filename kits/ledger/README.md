@@ -17,6 +17,9 @@ One block per event, in the order the runtime emitted them:
 - the visitor's answer to each confirmation, and each site action's start and full receipt;
 - MCP responses in full, and model calls as a SHA-256 digest and a byte size only;
 - partner loads and partner calls, budget, cycle and denied-origin stops;
+- each A2A call (`observeA2a`): the request, the Task and its receipt as digests, the partner's
+  card key and thumbprint, and whether the card and the receipt verified. The verifier checks
+  the receipt again from an export with contents (it imports `kits/a2a`);
 - two things the runtime does not report, marked `inferred` with their evidence: a contact
   allowed by a remembered "always" answer, and an agent that ran out of steps.
 

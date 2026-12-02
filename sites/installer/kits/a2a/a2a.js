@@ -13,9 +13,10 @@
 // A skill is {id, name, description, inputSchema, run(input, context), validate(input)}:
 // the caller decides what a skill does and how its input is checked.
 import { A2aJws } from "./a2a-jws.js";
+import { A2aReceipt } from "./a2a-receipt.js";
 import { PersonalDetails } from "./personal-details.js";
 
-export { A2aJws, PersonalDetails };
+export { A2aJws, A2aReceipt, PersonalDetails };
 
 /**
  * Constants of the A2A 1.0 JSON-RPC binding.
@@ -126,7 +127,7 @@ export class A2aServer {
       provider: {organization, url},
       version,
       documentationUrl,
-      capabilities: {streaming: false, pushNotifications: false, extendedAgentCard: false},
+      capabilities: {streaming: false, pushNotifications: false, extendedAgentCard: false, extensions: [A2aReceipt.DECLARATION]},
       defaultInputModes: ["application/json"],
       defaultOutputModes: ["application/json"],
       skills: [...this.skills.values()].map((skill) => ({
@@ -152,7 +153,7 @@ export class A2aServer {
   async handle(request, key) {
     const url = new URL(request.url);
     if (url.pathname === A2a.PATHS.rpc) {
-      return this.rpc(request);
+      return this.rpc(request, key);
     }
     if (request.method === "OPTIONS") {
       return new Response(null, {status: 204, headers: A2a.CORS_CARD});
@@ -172,9 +173,10 @@ export class A2aServer {
    * Answer a request to the JSON-RPC endpoint.
    *
    * :param request: A standard Request.
+   * :param key: The signing key, {privateKey, jwk, kid}, which signs each Task's receipt.
    * :return: A standard Response.
    */
-  async rpc(request) {
+  async rpc(request, key) {
     if (request.method === "OPTIONS") {
       return new Response(null, {status: 204, headers: A2a.CORS_RPC});
     }
@@ -201,7 +203,7 @@ export class A2aServer {
         throw new A2aError("InvalidRequest", "Send one JSON-RPC 2.0 request with a method.");
       }
       id = message.id ?? null;
-      const result = await this.dispatch(message.method, message.params ?? {}, new URL(request.url).origin);
+      const result = await this.dispatch(message.method, message.params ?? {}, new URL(request.url).origin, key);
       return A2aServer.json(200, {jsonrpc: "2.0", id, result}, A2a.CORS_RPC);
     } catch (error) {
       const known = error instanceof A2aError ? error : new A2aError("InternalError", "The server could not answer this request.");
@@ -215,13 +217,17 @@ export class A2aServer {
    * :param method: The method name.
    * :param params: Its parameters.
    * :param origin: The site's origin.
+   * :param key: The signing key for receipts.
    * :return: The result object.
    * :raises A2aError: For any failure the specification names.
    */
-  async dispatch(method, params, origin) {
+  async dispatch(method, params, origin, key) {
     switch (method) {
-      case "SendMessage":
-        return {task: await this.sendMessage(params, origin)};
+      case "SendMessage": {
+        // Every Task is signed, whatever its state: completed, failed or rejected.
+        const task = await this.sendMessage(params, origin);
+        return {task: await A2aReceipt.attach(task, params.message, key, origin)};
+      }
       case "GetTask":
       case "CancelTask":
         throw new A2aError("TaskNotFoundError", "No task is kept here, so there is nothing to find or cancel: every task is final when it is returned.", {taskId: String(params?.id ?? "")});

@@ -23,6 +23,10 @@ differs. Never edit a copy.
   about a request is logged.
 - Streaming, push notifications and the extended card are declared unsupported, and their
   methods return the errors the specification names.
+- A signed receipt on every Task (`a2a-receipt.js`, an optional extension the card declares
+  as not required): a JWS over the digests of the request and the Task, signed with the card's
+  key and put in the Task's metadata. A caller checks it against the key in the partner's
+  card. No key is pinned.
 - A signed Agent Card at `/.well-known/agent-card.json`: ES256 JWS over RFC 8785 canonical
   JSON, with `alg`, `typ`, `kid` (an RFC 7638 thumbprint) and a `jku` that points to the
   key set at `/.well-known/jwks.json`. CORS is open: the data is public.
@@ -64,5 +68,6 @@ memory for local work. Never put a key in a file.
 | --- | --- |
 | `a2a.js` | The server: card, JSON-RPC, errors, `SendMessage` |
 | `a2a-jws.js` | ES256 key handling, JWS signing and verification, thumbprints |
+| `a2a-receipt.js` | Signs a Task's receipt, and checks one against a card key |
 | `jcs.js` | RFC 8785 canonical JSON |
 | `tests/` | Tests; not copied into sites |

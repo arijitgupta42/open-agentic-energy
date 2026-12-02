@@ -82,10 +82,16 @@ class SafetyLab {
     document.getElementById("lab-title").textContent = check.title;
     document.getElementById("lab-setup").textContent = `Set-up: ${check.setup}`;
     document.getElementById("lab-expect").textContent = `Expected: ${check.expect}`;
+    // The four tampering checks sit under one tab, "Ledger tampering", with a row of their own.
+    const tampering = SafetyLab.name.startsWith("tamper-");
     for (const tab of document.querySelectorAll(".lab-tabs [data-case]")) {
       tab.setAttribute("aria-selected", String(tab.dataset.case === SafetyLab.name));
       tab.addEventListener("click", SafetyLab.choose.bind(null, tab.dataset.case));
     }
+    const group = document.querySelector('.lab-tabs [data-group="tamper"]');
+    group.setAttribute("aria-selected", String(tampering));
+    group.addEventListener("click", SafetyLab.choose.bind(null, "tamper-edit"));
+    document.querySelector(".lab-subtabs").hidden = !tampering;
     document.getElementById("lab-run").addEventListener("click", SafetyLab.run, {once: true});
   }
 

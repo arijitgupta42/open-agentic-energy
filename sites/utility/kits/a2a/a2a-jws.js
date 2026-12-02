@@ -104,6 +104,60 @@ export class A2aJws {
   }
 
   /**
+   * Sign a JSON payload as a flattened JWS: the payload is canonical JSON (RFC 8785).
+   *
+   * :param payload: The JSON value to sign.
+   * :param key: {privateKey, kid}.
+   * :param jku: Where the public key is published as a JWK Set, or null.
+   * :return: {protected, payload, signature}, each base64url.
+   */
+  static async signJws(payload, key, jku = null) {
+    const header = {alg: "ES256", typ: A2aJws.TYP, kid: key.kid};
+    if (jku) {
+      header.jku = jku;
+    }
+    const protectedText = A2aJws.encode(new TextEncoder().encode(JSON.stringify(header)));
+    const body = A2aJws.encode(new TextEncoder().encode(Jcs.canonicalize(payload)));
+    const raw = await crypto.subtle.sign({name: "ECDSA", hash: "SHA-256"}, key.privateKey, new TextEncoder().encode(`${protectedText}.${body}`));
+    return {protected: protectedText, payload: body, signature: A2aJws.encode(new Uint8Array(raw))};
+  }
+
+  /**
+   * Check a flattened JWS against a public key.
+   *
+   * :param jws: {protected, payload, signature}.
+   * :param jwk: The signer's public JWK.
+   * :return: {ok: true, kid, payload} with the parsed payload, or {ok: false, reason}. It is
+   *   refused when the key id in the header is not the thumbprint of the key given.
+   */
+  static async verifyJws(jws, jwk) {
+    if (!jws?.protected || !jws?.payload || !jws?.signature) {
+      return {ok: false, reason: "The signature is incomplete."};
+    }
+    let header;
+    let payload;
+    try {
+      header = JSON.parse(new TextDecoder().decode(A2aJws.decode(jws.protected)));
+      payload = JSON.parse(new TextDecoder().decode(A2aJws.decode(jws.payload)));
+    } catch (error) {
+      return {ok: false, reason: "The signature's header or payload cannot be read."};
+    }
+    if (header.alg !== "ES256" || !header.kid) {
+      return {ok: false, reason: "The signature must use ES256 and name a key id."};
+    }
+    if (header.kid !== await A2aJws.thumbprint(jwk)) {
+      return {ok: false, reason: "The signature was made by a different key than the one given: the key ids do not match."};
+    }
+    try {
+      const key = await crypto.subtle.importKey("jwk", A2aJws.publicJwk(jwk), {name: "ECDSA", namedCurve: "P-256"}, false, ["verify"]);
+      const valid = await crypto.subtle.verify({name: "ECDSA", hash: "SHA-256"}, key, A2aJws.decode(jws.signature), new TextEncoder().encode(`${jws.protected}.${jws.payload}`));
+      return valid ? {ok: true, kid: header.kid, payload} : {ok: false, reason: "The signature does not match its contents."};
+    } catch (error) {
+      return {ok: false, reason: "The signature or key cannot be read."};
+    }
+  }
+
+  /**
    * Check a signed Agent Card against a public key.
    *
    * :param card: The card with its `signatures`.

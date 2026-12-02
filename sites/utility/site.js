@@ -197,6 +197,8 @@ export class AssistantMount {
         requestConsent: (info) => engine.requestConsent(info),
         turn: () => turn,
         note: (fields) => trace.note("a2a", fields),
+        // The call, its Task, its receipt and each verification, in the ledger.
+        record: (call) => AssistantMount.ledger?.observeA2a(call),
       });
     } catch (error) {
       console.error("A2A calls to partner sites are off", error);

@@ -33,7 +33,11 @@ export class VerifyLedger {
       return {code: 1, message: `Block ${outcome.index} failed: ${outcome.reason}`};
     }
     const contents = outcome.contents ? "plain values match their digests" : "digests only";
-    return {code: 0, message: `Verified: ${outcome.count} blocks, every hash, link, signature and countersignature, and the Merkle root ${outcome.root.slice(0, 16)}… (${contents}).`};
+    const {calls, rechecked, failedAsRecorded} = outcome.receipts;
+    const receipts = calls
+      ? ` ${calls} A2A call${calls === 1 ? "" : "s"}: ${rechecked} receipt${rechecked === 1 ? "" : "s"} checked again against the partner's card key${failedAsRecorded ? ` (${failedAsRecorded} failed, as recorded)` : ""}${rechecked < calls ? `; ${calls - rechecked} not re-checkable without contents` : ""}.`
+      : "";
+    return {code: 0, message: `Verified: ${outcome.count} blocks, every hash, link, signature and countersignature, and the Merkle root ${outcome.root.slice(0, 16)}… (${contents}).${receipts}`};
   }
 
   /**
