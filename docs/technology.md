@@ -93,7 +93,19 @@ visitor ─ page ─ App.page (state + operations) ─ site actions (website_*)
 | Ledger tab (`ledger-view.js`) | Lists blocks, links them to graph nodes, verifies, downloads | Drawn with `textContent` only, linked to the swarm graph by agent name |
 | Tamper checks | Show tampering fail without a key | Safety checks page, in-page mock model, `lab/tamper` |
 
+## A2A (`kits/a2a`)
+
+| Technology | What it does here | How it is implemented |
+| --- | --- | --- |
+| A2A 1.0, JSON-RPC binding | Lets any A2A client talk to a site | `A2aServer` in `kits/a2a/a2a.js`: `SendMessage` runs one skill and returns a final Task; no task is kept |
+| Signed Agent Card | Lets a client check the card came from the site | ES256 JWS over RFC 8785 JSON (`a2a-jws.js`); `kid` is an RFC 7638 thumbprint; key set at `/.well-known/jwks.json` |
+| Skills | What a client can ask | One per MCP tool, same schema and same data and rules modules (`server/a2a-sites.mjs`) |
+| Signing key | Proves the card's origin | Worker secret `A2A_SIGNING_KEY`; a throwaway made in memory locally |
+| Official A2A JS SDK | Proves real interoperability | Dev dependency only; used in `server/tests/a2a.test.mjs` |
+
+Today only Heatwright answers A2A.
+
 ## Planned (spec issue #30)
 
-- **A2A 1.0** (`kits/a2a`): a signed Agent Card and a stateless JSON-RPC endpoint on each
-  site, added beside the specification's load-and-run-locally peer protocol.
+- **More of A2A**: the same server on the other two sites, an LLM-backed skill, signed
+  receipts, and A2A calls between sites beside the load-and-run-locally protocol.

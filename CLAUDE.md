@@ -114,6 +114,14 @@ switch that would otherwise refuse.
    the site's own data and rules modules. Each front agent lists its own `<origin>/mcp`
    in `tools` and each manifest its own origin in `allowed_peers`. Put hand-worked
    amounts in `server/tests/`.
+14. **A2A** (`kits/a2a`, `server/a2a-sites.mjs`). A site's A2A skills mirror its read-only MCP
+    tools: the same schemas, the same data and rules modules, and no other capability. A
+    request carries no credential and no personal detail; the server keeps no task and logs
+    no request content. Answers are signed. The visitor's key is never sent to an A2A
+    server, and the visitor sees a consent card before each A2A call to another origin.
+    The A2A signing key is a Worker secret, never a file; locally it is a throwaway made in
+    memory. A2A sits beside the specification's load-and-run-locally protocol: it never
+    replaces it where spec section 6 needs it.
 15. **The audit ledger** (`kits/ledger`, copied into every site). Only page code writes it,
     from what the runtime did: agents get no tool for it, and nothing in an agent's
     instructions may claim to write it. Model requests and responses are recorded as a
@@ -143,6 +151,7 @@ switch that would otherwise refuse.
 CLAUDE.md                     this file
 origins.json                  each site's origin per environment
 kits/ledger, kits/a2a         one source for each shared kit, copied into every site
+server/a2a-sites.mjs          each site's A2A server, built from its MCP tools
 scripts/                      build-all, serve-all, set-origins, sync-runtime, sync-kits, check-conformance
 server/                       each site's read-only MCP server (/mcp) and the Cloudflare Worker entry
 deploy/cloudflare/            one Worker config per site: static assets plus /mcp

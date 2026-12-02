@@ -146,6 +146,27 @@ fails to load.
   Content-Security-Policy and data-only partner networks keep that risk small. The keys live
   only in page memory, so a ledger proves nothing about a previous visit.
 
+## A2A
+
+Heatwright answers A2A 1.0 (`kits/a2a`, one source copied into every site; the other two
+sites follow). It sits beside the specification's peer protocol and replaces nothing.
+
+- **The card.** `/.well-known/agent-card.json` is built from the site's MCP tool definitions
+  (`server/a2a-sites.mjs`) and signed on each request with ES256 over RFC 8785 JSON. The
+  JWS header names the key (`kid`, an RFC 7638 thumbprint) and its key set
+  (`/.well-known/jwks.json`). It declares no streaming, push notifications or extended card,
+  and says tasks are not retained.
+- **The endpoint.** `/a2a` is JSON-RPC 2.0. `SendMessage` takes a data part
+  `{skill, input}`, checks the input with the MCP tool's own check, runs the tool and returns a
+  final Task whose artifact holds the tool's result. A request without `A2A-Version: 1.0`
+  gets `VersionNotSupportedError`. The server keeps nothing.
+- **Where it runs.** In the Cloudflare Worker (`server/worker.mjs`) and under
+  `npm run serve` (`scripts/serve-all.mjs`). The signing key is the Worker secret
+  `A2A_SIGNING_KEY` (a private JWK); without one, as locally, a throwaway key is made in
+  memory.
+- **Tests.** `server/tests/a2a.test.mjs` runs the Worker's fetch handler and the official
+  A2A JS SDK client (a dev dependency only) over real HTTP.
+
 ## Sites, agents and actions
 
 | Site | Agents | `read` | `write` (undoable) | `irreversible` (confirmed) |
