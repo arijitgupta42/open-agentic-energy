@@ -264,20 +264,23 @@ field to a partner without changing the vendored runtime (CLAUDE.md rule 2).
 | utility | `heatwright_installers`, over A2A (below) | prices and an estimate for the home | its A2A skills `list_products`, `estimate` |
 | utility | `fernbrook_grants` | which grants could help, with eligibility answers given | `mcp_list_grants`, `mcp_check_eligibility` |
 | installer | `fernbrook_grants` | which grants could help pay for a heat pump | `mcp_list_grants`, `mcp_check_eligibility` |
-| installer | `emberwick_energy` | tariffs for a home with a heat pump, and running costs | `mcp_list_tariffs`, `mcp_estimate_yearly_costs` |
+| installer | `emberwick_energy`, over A2A (below) | what a heat pump costs to run | its A2A skill `estimate_heat_pump_running_cost` |
 
 The runtime never offers a partner a call back to the site that called it, so the
 utility ↔ installer pair cannot loop (`runtime/runner.js`, `buildToolTable`).
 
-### Emberwick asks Heatwright over A2A
+### A2A calls between sites
 
-The heat pump question shows both protocols side by side: Fernbrook is loaded and run in the
-visitor's browser (the specification's protocol), and Heatwright is asked over A2A 1.0, so
-its own server answers.
+Two links use A2A 1.0, so the partner's own server answers: Emberwick's `retrofit_planner`
+asks Heatwright, and Heatwright's `heat_pump_engineer` asks Emberwick. Every other link
+(Emberwick and Heatwright to Fernbrook, Fernbrook to Heatwright) loads the partner's network
+and runs it in the visitor's browser, the specification's protocol, so the heat pump question
+shows both side by side. With no `website_*` tools, as when Heatwright's network runs in
+another site's tab, an agent cannot make the A2A call, and its instructions say so.
 
-- **The action.** `website_ask_partner_a2a({partner, skill, data})`, effect `read`, in
-  `sites/utility/site-actions.js`. It calls `A2aPartner` (`js/a2a-partner.js`), which holds
-  every check. `data` is the skill's input as JSON text, because an action's schema cannot
+- **The action.** `website_ask_partner_a2a({partner, skill, data})`, effect `read`, one
+  definition for both pages: `A2aPartner.action()` in `kits/a2a/a2a-partner.js`, which also
+  holds every check. `data` is the skill's input as JSON text, because an action's schema cannot
   hold a free-form object.
 - **The partner is named, not addressed.** `partner` is a name that `links.json` lists under
   `a2a.<network>`, with the partner's A2A endpoint and label. Its origin must also be in

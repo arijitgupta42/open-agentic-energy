@@ -1,4 +1,4 @@
-// Workflows 4 to 7: the assistant and its swarm, in a real browser, on the scripted
+// Workflows 4 to 7 and 27: the assistant and its swarm, in a real browser, on the scripted
 // router in scripted-router.mjs. The runtime, the three published networks, the consent
 // cards, the partner sites and their MCP servers are all real.
 import { test } from "@e2e-dev/web";
@@ -149,5 +149,32 @@ test("7. A tariff switch through the assistant waits for the page's own dialog",
   await dialog.getByRole("button", "Switch tariff").tap();
   await expect(screen.getByText(/^Switch succeeded: EW-SW-0001\./)).toBeVisible();
   await expect(screen.getByText(/Switched from Standard Variable to Fixed 12 Month/)).toContainText("EW-SW-0001");
+  await expectNoCspViolations(browser);
+});
+
+test("27. On Heatwright's own page its engineer asks Emberwick over A2A after a consent card, and the ledger holds the verified receipt", async ({ app, screen, browser }) => {
+  const seen = await useScriptedRouter(browser, ["127.0.0.1:8080"]);
+  await app.open("http://localhost:8081/");
+  await screen.getByPlaceholder("Paste your API key").fill(TEST_KEY);
+  await screen.getByRole("button", "Save and start").tap();
+  await expect(screen.getByText("Assistant connected to this page.")).toBeVisible();
+  await ask(screen, "What would a heat pump cost to run? I use 2975 kWh of electricity and 11770 kWh of gas a year.");
+  await answerCard(screen, "Emberwick Energy", "Allow");
+  await expect(screen.getByText(/Heat Pump Saver, £145.92 less per year/)).toBeVisible();
+  // The graph draws the call to Emberwick in the style of an A2A call.
+  await expect(browser.locator('.swarm-edge.swarm-a2a[data-state="ok"]')).toHaveCount(1);
+  await expect(browser.locator(".swarm-site-status").filter({hasText: "partner · answered over A2A"})).toHaveCount(1);
+  // The ledger holds the call and its receipt, and the chain verifies.
+  await browser.locator('.ledger-tab[data-tab="ledger"]').click();
+  await expect(browser.locator(".ledger-block").filter({hasText: "a2a estimate_heat_pump_running_cost end (receipt verified)"})).toHaveCount(1);
+  await browser.locator(".ledger-verify").click();
+  await expect(browser.locator(".ledger-status")).toContainText("Verified");
+  // Emberwick got public files and its A2A endpoint only, and never the key.
+  const sent = seen.filter((request) => request.host === "127.0.0.1:8080");
+  expect(sent.length).toBeGreaterThan(0);
+  for (const request of sent) {
+    expect(request.headers.authorization).toBeUndefined();
+    expect(JSON.stringify(request.headers)).not.toContain(TEST_KEY);
+  }
   await expectNoCspViolations(browser);
 });

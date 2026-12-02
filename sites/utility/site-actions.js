@@ -4,7 +4,7 @@
 //
 // Every action wraps a method of the running page (App.page in js/app.js), which the
 // page's own buttons and forms also call. No business rule is copied here.
-import { A2aPartner } from "./js/a2a-partner.js";
+import { A2aPartner } from "./kits/a2a/a2a-partner.js";
 import { App } from "./js/app.js";
 
 /**
@@ -23,42 +23,7 @@ class SiteActions {
     actions.register(SiteActions.readStateAction());
     actions.register(SiteActions.compareTariffAction());
     actions.register(SiteActions.switchTariffAction());
-    actions.register(SiteActions.askPartnerA2aAction());
-  }
-
-  /**
-   * Describe the read action that asks a partner site over A2A.
-   *
-   * :return: The action definition.
-   */
-  static askPartnerA2aAction() {
-    return {
-      name: "ask_partner_a2a",
-      description: "Ask a partner site one question over A2A 1.0: its own server runs one of its skills and answers. The browser first asks the visitor, on a card that shows the whole request. The request must be under 140 characters and hold no names, emails, phone numbers or reference codes. At most one call per partner and four per message. Returns the partner's answer, or ok false with a reason: a refusal, a decline or a failure, and nothing was changed.",
-      effect: "read",
-      timeoutMs: 20000,
-      inputSchema: {
-        type: "object",
-        additionalProperties: false,
-        required: ["partner", "skill", "data"],
-        properties: {
-          partner: {type: "string", maxLength: 64, description: "The partner's network name, such as heatwright_installers."},
-          skill: {type: "string", maxLength: 64, description: "The id of one of the partner's skills, such as estimate."},
-          data: {type: "string", maxLength: 400, description: "The skill's input as JSON text of an object, such as {\"measure\":\"heat-pump\",\"homeType\":\"semi-detached\",\"floorAreaM2\":95}."},
-        },
-      },
-      execute: SiteActions.askPartnerA2a,
-    };
-  }
-
-  /**
-   * Ask the partner through the page's A2A caller, which holds every check.
-   *
-   * :param args: The validated arguments: partner, skill and data.
-   * :return: The partner's answer, or {ok: false, reason}.
-   */
-  static askPartnerA2a(args) {
-    return A2aPartner.ask(args);
+    actions.register(A2aPartner.action());
   }
 
   /**

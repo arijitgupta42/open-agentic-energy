@@ -69,5 +69,7 @@ memory for local work. Never put a key in a file.
 | `a2a.js` | The server: card, JSON-RPC, errors, `SendMessage` |
 | `a2a-jws.js` | ES256 key handling, JWS signing and verification, thumbprints |
 | `a2a-receipt.js` | Signs a Task's receipt, and checks one against a card key |
+| `a2a-partner.js` | The client: asks a partner's A2A server for one skill, after a consent card, checking its card and receipt |
+| `personal-details.js` | Screens a request for an email address, phone number or reference code |
 | `jcs.js` | RFC 8785 canonical JSON |
 | `tests/` | Tests; not copied into sites |

@@ -98,9 +98,9 @@ repository's own code. Do not hide them.
   nothing. A partner asked over A2A signs a receipt for each answer.
 - A2A (an extra beyond the specification) is under way. Every site answers A2A 1.0 with a
   signed Agent Card and a stateless endpoint (a skill for each read-only MCP tool).
-  Emberwick asks Heatwright over A2A, after a consent card; Heatwright's agents do not run
-  in the visitor's browser then, and its own server answers. No other site calls over A2A
-  yet. Each answer carries a signed receipt, checked against the partner's card key and
+  Emberwick asks Heatwright and Heatwright asks Emberwick over A2A, each after a consent
+  card; the partner's agents do not run in the visitor's browser then, and its own server
+  answers. Fernbrook and every other link keep the specification's load-and-run. Each answer carries a signed receipt, checked against the partner's card key and
   kept in the caller's ledger. The key comes from the partner's own card, so a receipt proves
   what that origin answered, not that the origin is honest. The screen for personal details
   catches an email address, a phone number and a reference code, not a name. The Worker

@@ -168,7 +168,7 @@ test("the map lists exactly the agents and calls the three published networks de
       assert.ok(SwarmMap.A2A.has(call), `${call} is marked as an A2A call`);
     }
   }
-  assert.equal(SwarmMap.A2A.size, 1);
+  assert.equal(SwarmMap.A2A.size, 2);
   assert.deepEqual(SwarmMap.AGENTS.map((agent) => SwarmMap.key(agent.network, agent.name)).sort(), agents.sort());
   assert.deepEqual(SwarmMap.CALLS.map(([from, to]) => `${from}>${to}`).sort(), calls.sort());
   assert.equal(SwarmMap.AGENTS.length, 11);

@@ -178,7 +178,16 @@ const AGENTS = [
   {
     name: "heat_pump_engineer",
     match: (system) => system.includes("You size air-source heat pumps"),
-    reply({step, results}) {
+    reply({step, input, results}) {
+      if (/running cost/i.test(input)) {
+        // On Heatwright's own page, running costs come from Emberwick over A2A.
+        if (step === 0) {
+          return {calls: [{name: "website_ask_partner_a2a", args: {partner: "emberwick_energy", skill: "estimate_heat_pump_running_cost", data: JSON.stringify({electricityKwh: 2975, gasKwh: 11770})}}]};
+        }
+        const asked = parse(results.website_ask_partner_a2a);
+        const cheapest = find(asked, "cheapestWithHeatPump");
+        return {text: cheapest ? `Running: ${cheapest}, ${find(asked, "yearlyDifference")}` : String(find(asked, "reason") || "Emberwick did not answer.")};
+      }
       if (step === 0) {
         return {calls: [{name: "mcp_estimate", args: {measure: "heat-pump", homeType: "semi-detached", floorAreaM2: 95}}]};
       }
