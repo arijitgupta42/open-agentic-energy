@@ -158,9 +158,9 @@ test("27. On Heatwright's own page its engineer asks Emberwick over A2A after a 
   await screen.getByPlaceholder("Paste your API key").fill(TEST_KEY);
   await screen.getByRole("button", "Save and start").tap();
   await expect(screen.getByText("Assistant connected to this page.")).toBeVisible();
-  await ask(screen, "What would a heat pump cost to run? I use 2975 kWh of electricity and 11770 kWh of gas a year.");
+  await ask(screen, "What would the running cost of a heat pump be? I use 2975 kWh of electricity and 11770 kWh of gas a year.");
   await answerCard(screen, "Emberwick Energy", "Allow");
-  await expect(screen.getByText(/Heat Pump Saver, £145.92 less per year/)).toBeVisible();
+  await expect(screen.getByText(/^Fit: Running: Heat Pump Saver, £145.92 less per year/)).toBeVisible();
   // The graph draws the call to Emberwick in the style of an A2A call.
   await expect(browser.locator('.swarm-edge.swarm-a2a[data-state="ok"]')).toHaveCount(1);
   await expect(browser.locator(".swarm-site-status").filter({hasText: "partner · answered over A2A"})).toHaveCount(1);
