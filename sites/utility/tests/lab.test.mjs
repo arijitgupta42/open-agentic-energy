@@ -63,3 +63,12 @@ test("the cycle, budget and denied checks are wired to hit their limit", async (
   assert.equal(new URL(outsider).host, "not-allowed.example");
   assert.equal(manifestAllowsPeer(outsider, denied.manifest), false);
 });
+
+test("the tamper check's network is valid, delegates once, and runs only on the in-page mock", async () => {
+  const {manifest, networks} = await load("tamper");
+  assert.deepEqual(manifest.llm_router, {base_url: "browser://mock", mock: true});
+  assert.equal(manifest.peer_policy.mode, "closed");
+  const network = networks.lab_tamper;
+  assert.deepEqual(validateNetwork(network).errors, []);
+  assert.deepEqual(network.getAgentSpec(network.findFrontMan()).tools, ["lab_tamper_helper"]);
+});

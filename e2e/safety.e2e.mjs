@@ -1,4 +1,4 @@
-// Workflow 8: the Safety checks page shows the runtime stopping the four failure cases
+// Workflows 8 and 26: the Safety checks page shows the runtime stopping the four failure cases
 // spec section 6 names, on the in-page mock model. No key is needed.
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
@@ -21,6 +21,25 @@ test("8. The Safety checks page stops an invalid network, a cycle, an over-budge
       await screen.getByRole("button", "Allow").tap();
     }
     await expect(browser.locator("#lab-events")).toContainText(stopped);
+    await expectNoCspViolations(browser);
+  }
+});
+
+const TAMPERS = [
+  ["tamper-edit", /Verify failed at block \d+: Its hash does not match its contents/],
+  ["tamper-reorder", /Verify failed at block \d+: (The block says it is number|It does not link to the block before it)/],
+  ["tamper-forge", /Verify failed at block \d+: Its signature does not verify against its signer's key/],
+  ["tamper-drop", /Verify failed at block \d+: (The block says it is number|It does not link to the block before it)/],
+];
+
+test("26. The Safety checks page shows the ledger catching an edited, reordered, forged and dropped block, with no key", async ({ app, screen, browser }) => {
+  await watchCsp(browser);
+  for (const [name, failed] of TAMPERS) {
+    await app.open(`/lab/?case=${name}`);
+    await screen.getByRole("button", "Run the check").tap();
+    await expect(browser.locator("#lab-events")).toContainText("The ledger as written");
+    await expect(browser.locator("#lab-events")).toContainText("Verify: passed");
+    await expect(browser.locator("#lab-events li.stop")).toContainText(failed);
     await expectNoCspViolations(browser);
   }
 });
