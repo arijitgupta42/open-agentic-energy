@@ -50,14 +50,10 @@ Stage one is pass or fail: is the project a conforming open agentic website?
 
 Stage two scores passing entries on four equally weighted criteria:
 
-1. **Technological implementation.** How well the project is built, and how effectively
-   it uses the open agentic web specification.
-2. **Design.** A complete, coherent product experience, not only a technical proof of
-   concept.
-3. **Potential impact.** A credible case that it solves a real problem for a real
-   audience, and whether it shares tools or services with the community.
-4. **Quality of the idea.** A creative, non-obvious use of an open agentic website that
-   shows real understanding of the problem.
+1. Technological implementation: how well the project is built, and how effectively it uses the open agentic web specification.
+2. Design: a complete, coherent product experience that goes beyond a technical proof of concept.
+3. Potential impact: a credible case that it solves a real problem for a real audience, and whether it shares tools or services with the community.
+4. Quality of the idea: a creative, non-obvious use of an open agentic website that shows real understanding of the problem.
 
 ## Other conditions
 
