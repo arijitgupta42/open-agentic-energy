@@ -88,8 +88,13 @@ Cloudflare Pages read, and `npm run serve` sends the same headers from it.
    node scripts/check-conformance.mjs --production
    ```
 
-4. Commit and deploy.
-5. Check the hosted sites:
+4. Commit and deploy. The first time, the owner gives each Worker its A2A signing key:
+   `npm run a2a-key -- all` makes each key in memory and pipes it into the Worker's secret
+   `A2A_SIGNING_KEY`: the key is never written to a file or shown. Without it the Agent
+   Card is signed with a throwaway key whose id changes on every restart.
+5. Check the hosted sites. The live check also covers each site's A2A server: the Agent
+   Card (signature, CORS, a stable key id), the preflight, and a `SendMessage` whose
+   receipt verifies against the card's key.
 
    ```shell
    npm run conformance:live -- --env production

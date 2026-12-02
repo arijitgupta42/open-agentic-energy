@@ -13,6 +13,9 @@
 // a key are listed in docs/hackathon/conformance_checklist.md.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { A2aJws } from "../kits/a2a/a2a-jws.js";
+import { A2aReceipt } from "../kits/a2a/a2a-receipt.js";
 import { AgentNetwork, validateNetwork } from "../tools/agentify-website/runtime/kernel.js";
 import { SiteHeaders } from "./site-headers.mjs";
 import { Sites } from "./sites.mjs";
@@ -21,7 +24,7 @@ import { SyncRuntime } from "./sync-runtime.mjs";
 /**
  * Collects passes, failures and notes for all sites.
  */
-class Conformance {
+export class Conformance {
   /** Hosts that only this machine can reach. */
   static LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -240,7 +243,58 @@ class Conformance {
         // Reported below as a failure.
       }
       this.report(bridgeOk, "Spec 7 (linking)", "bridge/action-bridge.html loads and may be framed by callers");
+      for (const result of await Conformance.a2aChecks(origin)) {
+        this.report(result.ok, "A2A (extra)", result.note);
+      }
     }
+  }
+
+  /**
+   * Check a site's A2A server the way an outside client meets it: the Agent Card, the
+   * preflight, and one SendMessage whose receipt is checked against the card's key.
+   *
+   * :param origin: The site's origin.
+   * :param fetcher: fetch, or a stand-in.
+   * :return: A list of {ok, note}.
+   */
+  static async a2aChecks(origin, fetcher = fetch) {
+    const results = [];
+    const add = (ok, note) => results.push({ok: Boolean(ok), note});
+    let key = null;
+    try {
+      const response = await fetcher(`${origin}/.well-known/agent-card.json`, {headers: {Origin: "https://caller.example"}});
+      const card = await response.json();
+      const header = JSON.parse(new TextDecoder().decode(A2aJws.decode(card.signatures[0].protected)));
+      key = ((await (await fetcher(header.jku)).json()).keys || []).find((entry) => entry.kid === header.kid) ?? null;
+      const verdict = key ? await A2aJws.verifyCard(card, key) : {ok: false, reason: "its key is not in the key set"};
+      const cors = response.headers.get("access-control-allow-origin") === "*";
+      add(response.ok && cors && verdict.ok && card.supportedInterfaces?.[0]?.protocolVersion === "1.0",
+        `the Agent Card is A2A 1.0, signed, and public with CORS (status ${response.status}, CORS ${response.headers.get("access-control-allow-origin")}, signature ${verdict.ok ? "verifies" : verdict.reason})`);
+      const again = await (await fetcher(`${origin}/.well-known/agent-card.json`)).json();
+      const kid = JSON.parse(new TextDecoder().decode(A2aJws.decode(again.signatures[0].protected))).kid;
+      add(kid === header.kid, `the card's key id is the same on a second fetch, so the signing key is a Worker secret (${header.kid.slice(0, 10)}…)`);
+    } catch (error) {
+      add(false, `the Agent Card could not be read and verified (${error.cause?.code || error.message})`);
+    }
+    try {
+      const response = await fetcher(`${origin}/a2a`, {method: "OPTIONS", headers: {Origin: "https://caller.example", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,a2a-version"}});
+      const allowed = (response.headers.get("access-control-allow-headers") || "").toLowerCase();
+      add(response.status === 204 && response.headers.get("access-control-allow-origin") === "*" && allowed.includes("a2a-version"),
+        `the A2A preflight allows a caller from any origin to send A2A-Version (status ${response.status})`);
+    } catch (error) {
+      add(false, `the A2A preflight failed (${error.cause?.code || error.message})`);
+    }
+    try {
+      const message = {messageId: "live-check", role: "ROLE_USER", parts: [{text: "What can you do?"}]};
+      const response = await fetcher(`${origin}/a2a`, {method: "POST", headers: {"Content-Type": "application/json", "A2A-Version": "1.0", Origin: "https://caller.example"}, body: JSON.stringify({jsonrpc: "2.0", id: 1, method: "SendMessage", params: {message}})});
+      const task = (await response.json()).result?.task;
+      const receipt = key && task ? await A2aReceipt.verify(task, message, key) : {ok: false, reason: "no task or no key"};
+      add(task?.status?.state === "TASK_STATE_COMPLETED" && receipt.ok,
+        `SendMessage returns a completed Task whose receipt verifies against the card's key (${task?.status?.state ?? "no task"}, receipt ${receipt.ok ? "verifies" : receipt.reason})`);
+    } catch (error) {
+      add(false, `SendMessage failed (${error.cause?.code || error.message})`);
+    }
+    return results;
   }
 
   /**
@@ -267,4 +321,6 @@ class Conformance {
   }
 }
 
-await Conformance.run(process.argv.slice(2));
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await Conformance.run(process.argv.slice(2));
+}

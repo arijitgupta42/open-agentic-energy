@@ -55,7 +55,21 @@ export default {
 ```
 
 A client sends a data part: `{"skill": "estimate", "input": {...}}`, and reads the answer
-from the Task's first artifact.
+from the Task's first artifact. `handle(request, key, extra)` passes `extra` (such as
+`{env, ip}`) to each skill's `run` beside the origin. A skill that declines to run throws
+`A2aRefusal`, and the Task comes back `TASK_STATE_REJECTED`.
+
+## Call a partner
+
+`a2a-partner.js` is the client side for an agentic-web page: `A2aPartner.configure({read,
+fetch, requestConsent, turn, note, record})` wires it to the page, and
+`registry.register(A2aPartner.action())` gives the assistant the action
+`website_ask_partner_a2a({partner, skill, data})`. It refuses before any contact (a partner
+that is not named in `links.json` under `a2a` or not in `allowed_peers`, a request over
+140 characters, personal details), asks the visitor through the runtime's consent card,
+limits calls to one per partner and four per message, checks the partner's signed card, and
+then the receipt on the Task, and sends no credential. It needs an agent runtime like
+nsDeploy's; the server half does not.
 
 ## Keys
 

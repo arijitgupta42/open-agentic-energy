@@ -139,7 +139,7 @@ knows as a network of agents, and lets another site run that network on request.
 
 ## Compliance with the hackathon rules
 
-**Last checked: 2 December 2026**, on `feat/a2a-ask-site` (an extra A2A skill, "Ask <site>", that runs a site's network on a server with Workers AI and the site's read-only tools, with a daily Neuron cap and a per-address rate limit; off until the account owner switches it on; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
+**Last checked: 2 December 2026**, on `feat/a2a` (A2A goes live: every site answers A2A 1.0 with a signed Agent Card and receipts, Emberwick and Heatwright ask each other over A2A beside the specification's load-and-run, an extra plain-text skill is built but off until switched on, and the live check covers the A2A server; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
 [official rules](https://cognizant-agenticweb.devpost.com/rules) and
 [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the
 specification as it stood when the submission period opened.
@@ -152,11 +152,12 @@ reference runtime works. They are listed below rather than hidden.
 
 How it was checked:
 
-- `npm run check`: 54 conformance checks on the built files, all passing.
-- `npm run conformance:live -- --env production`: 72 checks on the hosted sites (CORS,
-  manifests, networks, bridge, each page's Content-Security-Policy), all passing.
+- `npm run check`: 50 conformance checks on the built files, all passing.
+- `npm run conformance:live -- --env production`: 80 checks on the hosted sites (CORS,
+  manifests, networks, bridge, each page's Content-Security-Policy, and each site's A2A
+  Agent Card, preflight and signed `SendMessage`), all passing.
 - `check_partner.mjs` on all five cross-site calls from their real callers, all passing.
-- `npm test` (430 tests) and `npm run test:e2e` (26 browser workflows), all passing. Four
+- `npm test` (435 tests) and `npm run test:e2e` (27 browser workflows), all passing. Four
   of the workflows also fail on any Content-Security-Policy violation, and check that a
   policy is in force.
 - The browser checks with a live key, recorded on issues #4 to #8, all closed.
@@ -169,7 +170,7 @@ How it was checked:
 | --- | --- | --- |
 | A working open agentic website built with standard open web technologies | Met | Plain HTML, CSS and JavaScript modules, no dependencies, no bundler |
 | Conforms to the specification as at the start of the submission period | Met | Our copy in `docs/hackathon/` is identical to upstream commit `fd872b9` (MVP Profile 0.2), the version in force on 11 November 2026. Upstream's Profile 0.3 (19 November) only fixes links and typos. See the next table |
-| Publicly accessible, runs consistently in a current browser | Met | Hosted over HTTPS on Cloudflare Workers; 26 browser workflows pass in Chromium |
+| Publicly accessible, runs consistently in a current browser | Met | Hosted over HTTPS on Cloudflare Workers; 27 browser workflows pass in Chromium |
 | The URL holds a public, conforming `.json` describing the network | Met | `agent-manifest.json` and `emberwick_energy.network.json`, served with CORS |
 | The URL holds a runtime file that runs the network in the browser | Met | `runtime/`, an unchanged copy of the reference runtime (`sync-runtime --check`) |
 | The URL holds an interface to the network | Met | "Ask Emberwick Energy" on the page |
@@ -262,7 +263,7 @@ rules and updates pages again and compare the specification with upstream.
 
 ## Tests
 
-`npm test` runs 430 tests with no LLM. They load the real runtime and page code against a
+`npm test` runs 435 tests with no LLM. They load the real runtime and page code against a
 scripted model, and check the MCP servers against amounts worked out by hand.
 
 `npm run test:e2e` runs 26 user workflows in Chromium with
@@ -332,7 +333,7 @@ Only the browser workflow tests need `npm install` (e2e, a development dependenc
 
 ```shell
 npm run build      # write the published network files
-npm test           # 430 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
+npm test           # 435 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
 npm run test:e2e   # 26 user workflows in a real browser, on a scripted model (docs/development.md)
 npm run check      # generated files, runtime copies and conformance checks
 npm run serve      # serve the three sites, each with its /mcp
