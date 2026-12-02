@@ -301,8 +301,10 @@ test("the swarm graph shows the A2A call as its own kind of node, beside a partn
   assert.equal(call.skill, "estimate");
   assert.equal(call.answered, true);
   assert.equal(call.status, "ok");
-  assert.match(call.title, /^A2A call to Heatwright Home Energy at localhost:8081$/);
-  assert.match(call.consent, /You allowed this one contact with localhost:8081/);
+  // The partner's host is whatever links.json holds: local here, the Worker's on production.
+  const host = new URL((await heatwright()).url).host;
+  assert.equal(call.title, `A2A call to Heatwright Home Energy at ${host}`);
+  assert.ok(call.consent.includes(`You allowed this one contact with ${host}`), call.consent);
   assert.match(call.detail, /none of its agents ran in this browser/);
   assert.equal(find(turns[0].nodes).filter((node) => node.kind === "partner").length, 0);
   // In the graph: the call from retrofit_planner to Heatwright's front agent, in A2A style.
@@ -322,7 +324,8 @@ test("a declined or refused A2A call shows as stopped in the graph, with the rea
   const call = find(turns[0].nodes).find((node) => node.kind === "a2a");
   assert.equal(call.status, "refused");
   assert.match(call.refusal, /declined/);
-  assert.match(call.consent, /You declined contact with localhost:8081/);
+  const host = new URL((await heatwright()).url).host;
+  assert.ok(call.consent.includes(`You declined contact with ${host}`), call.consent);
   const activity = SwarmGraph.activity(turns[0]);
   assert.equal(SwarmGraph.siteStatus("heatwright_installers", "emberwick_energy", activity), "partner · declined");
 });
