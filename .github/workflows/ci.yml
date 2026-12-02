@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The official A2A JS SDK is a dev dependency: two server tests run it against the A2A servers.
+      - name: Install the dev dependencies
+        run: npm ci --ignore-scripts
       - name: Generated files, runtime copies and conformance
         run: npm run check
       - name: Tests
