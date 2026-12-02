@@ -3,6 +3,8 @@
 // rules modules (CLAUDE.md rules 5 and 13). Every site in A2A_SERVERS answers A2A.
 import { A2aJws, A2aServer } from "../kits/a2a/a2a.js";
 import { McpServer } from "./mcp-server.mjs";
+import { AskSite } from "./ask-site.mjs";
+import { MCP_SERVERS, NETWORK_NAMES } from "./sites.mjs";
 import { GRANTS } from "./tools/grants.mjs";
 import { INSTALLER } from "./tools/installer.mjs";
 import { UTILITY } from "./tools/utility.mjs";
@@ -22,9 +24,10 @@ export class SiteA2a {
    *
    * :param site: A site's MCP definition, {name, title, version, instructions, tools}.
    * :param details: {description, organization, url, documentationUrl}.
+   * :param extra: More skills, such as "Ask <site>", beside the one for each MCP tool.
    * :return: The A2aServer. Each MCP tool becomes a skill of the same name and schema.
    */
-  static build(site, details) {
+  static build(site, details, extra = []) {
     return new A2aServer({
       name: site.title,
       description: `${details.description} Public, read-only and fictional. Tasks are not retained: each answer is final when it is returned.`,
@@ -39,7 +42,7 @@ export class SiteA2a {
         inputSchema: tool.inputSchema,
         validate: (input) => McpServer.checkArguments(tool.inputSchema, input),
         run: (input, context) => tool.run(input, {page: `${context.origin}/`}),
-      })),
+      })).concat(extra),
     });
   }
 
@@ -64,24 +67,41 @@ export class SiteA2a {
   }
 }
 
-/** One A2A server per site id. Every site answers A2A. */
-export const A2A_SERVERS = {
-  utility: SiteA2a.build(UTILITY, {
+/** What each site's card says about itself. */
+const DETAILS = {
+  utility: {
     description: "Emberwick Energy, a fictional energy supplier: its tariffs, a yearly cost estimate for a usage you give, and what a heat pump would cost to run.",
     organization: "Emberwick Energy (fictional demo)",
-    url: "https://github.com/arijitgupta42/open-agentic-energy",
-    documentationUrl: "https://github.com/arijitgupta42/open-agentic-energy/blob/dev/docs/architecture.md",
-  }),
-  grants: SiteA2a.build(GRANTS, {
-    description: "Fernbrook Retrofit Grants, a fictional grant body: its schemes and conditions, and which schemes a household could apply for from four answers.",
-    organization: "Fernbrook Retrofit Grants (fictional demo)",
-    url: "https://github.com/arijitgupta42/open-agentic-energy",
-    documentationUrl: "https://github.com/arijitgupta42/open-agentic-energy/blob/dev/docs/architecture.md",
-  }),
-  installer: SiteA2a.build(INSTALLER, {
+  },
+  installer: {
     description: "Heatwright Home Energy, a fictional installer of heat pumps and solar panels: what it fits, with indicative prices, and an estimate for one home.",
     organization: "Heatwright Home Energy (fictional demo)",
-    url: "https://github.com/arijitgupta42/open-agentic-energy",
-    documentationUrl: "https://github.com/arijitgupta42/open-agentic-energy/blob/dev/docs/architecture.md",
-  }),
+  },
+  grants: {
+    description: "Fernbrook Retrofit Grants, a fictional grant body: its schemes and conditions, and which schemes a household could apply for from four answers.",
+    organization: "Fernbrook Retrofit Grants (fictional demo)",
+  },
 };
+const DEFINITIONS = {utility: UTILITY, installer: INSTALLER, grants: GRANTS};
+const COMMON = {
+  url: "https://github.com/arijitgupta42/open-agentic-energy",
+  documentationUrl: "https://github.com/arijitgupta42/open-agentic-energy/blob/dev/docs/architecture.md",
+};
+
+/** One A2A server per site id. Every site answers A2A, with a skill for each MCP tool. */
+export const A2A_SERVERS = Object.fromEntries(Object.keys(DEFINITIONS).map((id) => [id, SiteA2a.build(DEFINITIONS[id], {...DETAILS[id], ...COMMON})]));
+
+/** The same servers with the extra "Ask <site>" skill, used only where the Worker has the AI binding. */
+export const A2A_ASK = Object.fromEntries(Object.keys(DEFINITIONS).map((id) => [
+  id,
+  SiteA2a.build(DEFINITIONS[id], {...DETAILS[id], ...COMMON}, [AskSite.skill(id, DEFINITIONS[id], NETWORK_NAMES[id], MCP_SERVERS[id])]),
+]));
+
+/**
+ * Pick a site's A2A server for a Worker: the one with "Ask <site>" when the AI binding is there.
+ *
+ * :param siteId: The site's id.
+ * :param env: The Worker's bindings, or an empty object.
+ * :return: The A2aServer, or undefined for an unknown site.
+ */
+SiteA2a.server = (siteId, env = {}) => (env?.AI ? A2A_ASK[siteId] : A2A_SERVERS[siteId]);

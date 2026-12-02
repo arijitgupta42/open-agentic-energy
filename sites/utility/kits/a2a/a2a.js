@@ -91,6 +91,22 @@ export class A2aError extends Error {
 }
 
 /**
+ * Thrown by a skill that declines to run, such as for a rate limit. The Task comes back as
+ * TASK_STATE_REJECTED with this message, and nothing is run.
+ */
+export class A2aRefusal extends Error {
+  /**
+   * :param message: What to tell the caller.
+   * :param reason: A short machine-readable reason, such as "rate-limited".
+   */
+  constructor(message, reason = "refused") {
+    super(message);
+    this.name = "A2aRefusal";
+    this.reason = reason;
+  }
+}
+
+/**
  * The A2A server of one site.
  */
 export class A2aServer {
@@ -148,12 +164,13 @@ export class A2aServer {
    *
    * :param request: A standard Request.
    * :param key: The signing key, {privateKey, jwk, kid}, from A2aJws.
+   * :param extra: What the host passes to skills beside the origin, such as {env, ip}.
    * :return: A standard Response. Failures become JSON-RPC errors, never a throw.
    */
-  async handle(request, key) {
+  async handle(request, key, extra = {}) {
     const url = new URL(request.url);
     if (url.pathname === A2a.PATHS.rpc) {
-      return this.rpc(request, key);
+      return this.rpc(request, key, extra);
     }
     if (request.method === "OPTIONS") {
       return new Response(null, {status: 204, headers: A2a.CORS_CARD});
@@ -176,7 +193,7 @@ export class A2aServer {
    * :param key: The signing key, {privateKey, jwk, kid}, which signs each Task's receipt.
    * :return: A standard Response.
    */
-  async rpc(request, key) {
+  async rpc(request, key, extra = {}) {
     if (request.method === "OPTIONS") {
       return new Response(null, {status: 204, headers: A2a.CORS_RPC});
     }
@@ -203,7 +220,7 @@ export class A2aServer {
         throw new A2aError("InvalidRequest", "Send one JSON-RPC 2.0 request with a method.");
       }
       id = message.id ?? null;
-      const result = await this.dispatch(message.method, message.params ?? {}, new URL(request.url).origin, key);
+      const result = await this.dispatch(message.method, message.params ?? {}, new URL(request.url).origin, key, extra);
       return A2aServer.json(200, {jsonrpc: "2.0", id, result}, A2a.CORS_RPC);
     } catch (error) {
       const known = error instanceof A2aError ? error : new A2aError("InternalError", "The server could not answer this request.");
@@ -221,11 +238,11 @@ export class A2aServer {
    * :return: The result object.
    * :raises A2aError: For any failure the specification names.
    */
-  async dispatch(method, params, origin, key) {
+  async dispatch(method, params, origin, key, extra = {}) {
     switch (method) {
       case "SendMessage": {
         // Every Task is signed, whatever its state: completed, failed or rejected.
-        const task = await this.sendMessage(params, origin);
+        const task = await this.sendMessage(params, origin, extra);
         return {task: await A2aReceipt.attach(task, params.message, key, origin)};
       }
       case "GetTask":
@@ -257,7 +274,7 @@ export class A2aServer {
    * :return: The Task.
    * :raises A2aError: InvalidParams when the message is not one this server can read.
    */
-  async sendMessage(params, origin) {
+  async sendMessage(params, origin, extra = {}) {
     const message = params?.message;
     if (!message || message.role !== "ROLE_USER" || !Array.isArray(message.parts) || message.parts.length === 0 || typeof message.messageId !== "string" || message.messageId === "") {
       throw new A2aError("InvalidParams", "Send a message with a messageId, the role ROLE_USER and at least one part.");
@@ -276,7 +293,7 @@ export class A2aServer {
     }
     const data = message.parts.map((part) => part?.data).find((value) => value !== undefined);
     if (data === undefined) {
-      return this.plainText(message.parts, {id, contextId, timestamp}, origin);
+      return this.plainText(message.parts, {id, contextId, timestamp}, origin, extra);
     }
     if (data === null || typeof data !== "object" || Array.isArray(data) || typeof data.skill !== "string") {
       throw new A2aError("InvalidParams", `Send a data part like {"skill": "<id>", "input": {...}}. Skills: ${[...this.skills.keys()].join(", ")}.`);
@@ -290,7 +307,7 @@ export class A2aServer {
     if (problem) {
       throw new A2aError("InvalidParams", problem, {skill: skill.id});
     }
-    return this.runSkill(skill, input, {id, contextId, timestamp}, origin);
+    return this.runSkill(skill, input, {id, contextId, timestamp}, origin, extra);
   }
 
   /**
@@ -302,11 +319,11 @@ export class A2aServer {
    * :param origin: The site's origin.
    * :return: The Task.
    */
-  async plainText(parts, task, origin) {
+  async plainText(parts, task, origin, extra = {}) {
     const text = parts.map((part) => part?.text).filter((value) => typeof value === "string").join(" ").trim();
     const named = this.skills.get(text.toLowerCase().replace(/[\s-]+/g, "_"));
     if (named && !(named.inputSchema?.required || []).length) {
-      return this.runSkill(named, {}, task, origin);
+      return this.runSkill(named, {}, task, origin, extra);
     }
     const listing = {
       ok: true,
@@ -330,10 +347,10 @@ export class A2aServer {
    * :param origin: The site's origin.
    * :return: The Task: completed with the answer, or failed with a short message.
    */
-  async runSkill(skill, input, task, origin) {
+  async runSkill(skill, input, task, origin, extra = {}) {
     const {id, contextId, timestamp} = task;
     try {
-      const result = await skill.run(input, {origin});
+      const result = await skill.run(input, {origin, ...extra});
       return {
         id,
         contextId,
@@ -342,6 +359,15 @@ export class A2aServer {
         metadata: {skill: skill.id},
       };
     } catch (error) {
+      if (error instanceof A2aRefusal) {
+        // The skill chose not to run, such as a rate limit: not a failure of the server.
+        return {
+          id,
+          contextId,
+          status: {state: A2a.STATES.rejected, timestamp, message: {messageId: `${id}-rejected`, role: "ROLE_AGENT", parts: [{text: error.message}]}},
+          metadata: {skill: skill.id, reason: error.reason},
+        };
+      }
       return {
         id,
         contextId,

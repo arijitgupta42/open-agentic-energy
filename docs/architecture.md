@@ -176,6 +176,14 @@ the specification's peer protocol and replaces nothing.
   passed on. Each call is written to the caller's ledger as an `a2a` block: the request,
   Task and receipt as digests, the partner's key and thumbprint, and each result. The
   verifier checks the receipt again from an export with contents.
+- **"Ask <site>".** An extra skill, `ask_site`, only where the Worker has the Workers AI
+  binding (`server/ask-site.mjs`): it runs the site's own network on the server with the real
+  runtime's agent loop. The model is `@cf/openai/gpt-oss-120b` behind an adapter shaped like
+  the tests' scripted model. The network gets the site's MCP tools in place of `website_*`,
+  and no partner, so it reads only that site's public data. It stops at about 80% of the
+  free 10,000 Neurons a day (then answers from the deterministic skills, with a note),
+  stops a question at its own share, and is rate limited per address. It is for outside
+  clients: the sites' own agents never ask it (`A2aPartner` refuses it).
 - **Where it runs.** In the Cloudflare Worker (`server/worker.mjs`) and under
   `npm run serve` (`scripts/serve-all.mjs`). The signing key is the Worker secret
   `A2A_SIGNING_KEY` (a private JWK); without one, as locally, a throwaway key is made in

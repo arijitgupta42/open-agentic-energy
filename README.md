@@ -139,7 +139,7 @@ knows as a network of agents, and lets another site run that network on request.
 
 ## Compliance with the hackathon rules
 
-**Last checked: 2 December 2026**, on `feat/a2a-heatwright-asks` (Heatwright's heat pump engineer asks Emberwick over A2A, after a consent card; Fernbrook and every other link keep the specification's load-and-run; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
+**Last checked: 2 December 2026**, on `feat/a2a-ask-site` (an extra A2A skill, "Ask <site>", that runs a site's network on a server with Workers AI and the site's read-only tools, with a daily Neuron cap and a per-address rate limit; off until the account owner switches it on; no row changes). A2A and the ledger are extras beyond the specification; their limits are in "Met only in part". Earlier branches are in `git log`, against the
 [official rules](https://cognizant-agenticweb.devpost.com/rules) and
 [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the
 specification as it stood when the submission period opened.
@@ -156,7 +156,7 @@ How it was checked:
 - `npm run conformance:live -- --env production`: 72 checks on the hosted sites (CORS,
   manifests, networks, bridge, each page's Content-Security-Policy), all passing.
 - `check_partner.mjs` on all five cross-site calls from their real callers, all passing.
-- `npm test` (421 tests) and `npm run test:e2e` (26 browser workflows), all passing. Four
+- `npm test` (430 tests) and `npm run test:e2e` (26 browser workflows), all passing. Four
   of the workflows also fail on any Content-Security-Policy violation, and check that a
   policy is in force.
 - The browser checks with a live key, recorded on issues #4 to #8, all closed.
@@ -262,7 +262,7 @@ rules and updates pages again and compare the specification with upstream.
 
 ## Tests
 
-`npm test` runs 421 tests with no LLM. They load the real runtime and page code against a
+`npm test` runs 430 tests with no LLM. They load the real runtime and page code against a
 scripted model, and check the MCP servers against amounts worked out by hand.
 
 `npm run test:e2e` runs 26 user workflows in Chromium with
@@ -332,7 +332,7 @@ Only the browser workflow tests need `npm install` (e2e, a development dependenc
 
 ```shell
 npm run build      # write the published network files
-npm test           # 421 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
+npm test           # 430 tests: real runtime and page code, scripted model, no LLM, plus the MCP servers
 npm run test:e2e   # 26 user workflows in a real browser, on a scripted model (docs/development.md)
 npm run check      # generated files, runtime copies and conformance checks
 npm run serve      # serve the three sites, each with its /mcp
