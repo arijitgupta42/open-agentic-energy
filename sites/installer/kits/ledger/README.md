@@ -35,6 +35,10 @@ ledger.observe("consent", {name: peerOrigin, decision: "allow"}, {args: {request
 
 `trace` is the runtime's `TraceBus`. Attach before the first run, and link `ledger.css`. Only page code writes the ledger: never give an agent a tool for it.
 
+## The chain screen
+
+"Open chain view" in the Ledger tab opens a full-screen view of every chain of the visit: one lane for each chat, one card for each block, each card joined to the next by the hash it carries. Choosing a card shows who signed it and the hashes either side. "Verify" colours each link green up to the first bad block and red at it, and "Change this block in a copy and check" edits one field of a copy of the chain and verifies the copy, so the break can be seen without touching the real ledger. It shows digests and public fields only, never the plain values. `ledger-chain.js` is loaded on first use: if it fails, the tab still works.
+
 ## Check it
 
 - In the page, "Verify chain" checks every hash, link, signature, countersignature and the Merkle root, and names the first bad block and why.
@@ -52,5 +56,6 @@ It proves that no block was edited, reordered, removed or forged after it was wr
 | `jcs.js` | RFC 8785 canonical JSON |
 | `ledger-verify.js` | Hashes, signature checks, Merkle root, receipt re-checks and the verifier |
 | `ledger.js` | Capture, keys, chains, export |
-| `ledger-view.js`, `ledger.css` | The Ledger tab |
+| `ledger-view.js`, `ledger.css` | The Ledger tab and its styles |
+| `ledger-chain.js` | The full-screen chain view |
 | `tests/` | Tests through the real runtime in Node; not copied into sites |

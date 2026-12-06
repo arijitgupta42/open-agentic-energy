@@ -72,8 +72,10 @@ export class LedgerView {
       tabs.append(tab);
       this.tabs[id] = tab;
     }
-    const help = this.make("p", "ledger-help");
-    help.append(this.make("span", "ledger-proves", LedgerView.PROVES), " ", this.make("span", "ledger-limits", LedgerView.LIMITS));
+    const help = this.make("details", "ledger-help");
+    help.append(this.make("summary", "ledger-help-title", "What this proves, and what it does not"));
+    help.append(this.make("p", "ledger-proves", LedgerView.PROVES), this.make("p", "ledger-limits", LedgerView.LIMITS));
+    this.stats = this.make("p", "ledger-stats");
     const pane = this.make("div", "ledger-pane");
     pane.id = "ledger-pane";
     pane.setAttribute("role", "tabpanel");
@@ -93,10 +95,16 @@ export class LedgerView {
     this.contents.type = "checkbox";
     label.append(this.contents, " include contents");
     label.title = "By default the file holds digests only. Ticking this adds the plain values, which can include your account details.";
-    bar.append(this.verifyButton, this.downloadButton, label, this.root, this.status);
+    this.chainButton = this.make("button", "ledger-chain-open", "Open chain view");
+    this.chainButton.type = "button";
+    this.chainButton.title = "A full-screen view of every chain of this visit, block by block.";
+    this.chainButton.addEventListener("click", () => this.openChain());
+    bar.append(this.chainButton, this.verifyButton, this.downloadButton, label);
+    const meta = this.make("div", "ledger-meta");
+    meta.append(this.root, this.status);
     this.list = this.make("ol", "ledger-blocks");
     this.list.setAttribute("aria-label", "Ledger blocks of this chat");
-    pane.append(help, bar, this.list);
+    pane.append(help, this.stats, bar, meta, this.list);
     const heading = this.panel.firstElementChild;
     if (heading) {
       heading.after(tabs);
@@ -140,6 +148,20 @@ export class LedgerView {
     if (!this.pane.hidden) {
       this.refresh();
     }
+    this.ledger.chainScreen?.changed();
+  }
+
+  /**
+   * Open the full-screen chain view. It is loaded on first use, so the tab works without it.
+   */
+  async openChain() {
+    try {
+      const {LedgerChain} = await import("./ledger-chain.js");
+      LedgerChain.open(this.ledger, this.doc, this.chatOf);
+    } catch (error) {
+      console.error("The chain view is off", error);
+      this.status.textContent = "The chain view could not be opened. The list here still works.";
+    }
   }
 
   /**
@@ -150,12 +172,28 @@ export class LedgerView {
     if (chat !== this.shownChat) {
       this.result = null;
       this.status.textContent = "";
+      delete this.status.dataset.state;
       this.shownChat = chat;
     }
     const blocks = this.ledger.blocks(chat);
     const root = this.ledger.root(chat);
     this.root.textContent = root ? `Merkle root ${root.slice(0, 12)}` : "";
     this.list.replaceChildren();
+    this.stats.replaceChildren();
+    if (blocks.length > 0) {
+      const ended = new Set(blocks.filter((block) => block.phase === "end").map((block) => block.span));
+      const parts = [
+        [String(blocks.length), "blocks"],
+        [String(new Set(blocks.map((block) => block.signer.agent)).size), "signers"],
+        [String(blocks.filter((block) => block.kind === "stop").length), "stops"],
+        [String(blocks.filter((block) => block.phase === "start" && !ended.has(block.span)).length), "open"],
+      ];
+      for (const [value, label] of parts) {
+        const chip = this.make("span", "ledger-stat");
+        chip.append(this.make("strong", "ledger-stat-value", value), ` ${label}`);
+        this.stats.append(chip);
+      }
+    }
     if (blocks.length === 0) {
       this.list.append(this.make("li", "ledger-empty", "Nothing is recorded in this chat yet. Ask the assistant something and each agent and tool call is added here."));
       return;
@@ -164,6 +202,7 @@ export class LedgerView {
     for (const block of blocks) {
       const row = this.make("li", "ledger-block");
       row.dataset.index = String(block.index);
+      row.dataset.kind = block.kind;
       if (block.span) {
         row.dataset.span = block.span;
       }
@@ -279,6 +318,7 @@ export class LedgerView {
         node.removeAttribute("data-linked");
       }
     }
+    delete this.status.dataset.state;
     const count = this.agent ? this.ledger.blocks(this.chatOf()).filter((block) => LedgerView.belongs(block, this.agent)).length : 0;
     this.status.textContent = this.agent ? `${this.agent}: ${count} block${count === 1 ? "" : "s"} highlighted, and its node is marked in the graph.` : "";
   }
@@ -328,6 +368,7 @@ export class LedgerView {
     } catch (error) {
       this.result = {ok: false, index: 0, reason: String(error?.message || error)};
     }
+    this.status.dataset.state = this.result.ok ? "ok" : "bad";
     this.status.textContent = this.result.ok
       ? `Verified: all ${this.result.count} blocks have the right hash, link and signer.`
       : `Block ${this.result.index} failed: ${this.result.reason}`;

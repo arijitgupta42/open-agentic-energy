@@ -74,11 +74,19 @@ test("23. The ledger records the partners, the consent answers and the model cal
  * it (WCAG: 4.5 to 1 for text this size). Runs in the page.
  *
  * :param theme: "light" or "dark".
+ * :param scope: The selector of the element that holds the text.
+ * :param selector: The selector, within the page, of the elements to measure.
  * :return: {checked, failures}.
  */
-function auditPanel(theme) {
+function auditPanel(theme, scope = "#swarm-map", selector = ".ledger-tab, .ledger-pane *") {
   document.documentElement.dataset.theme = theme;
   const parse = (text) => {
+    // A colour made with color-mix() comes back as color(srgb 0.3 0.2 0.1 / 0.9), in 0 to 1.
+    const mixed = text.match(/color\(srgb ([^)]+)\)/);
+    if (mixed) {
+      const [r, g, b, a = 1] = mixed[1].split(/[ /]+/).filter(Boolean).map(Number);
+      return [r * 255, g * 255, b * 255, a];
+    }
     const m = text.match(/rgba?\(([^)]+)\)/);
     if (!m) return [0, 0, 0, 0];
     const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
@@ -106,8 +114,8 @@ function auditPanel(theme) {
   };
   const failures = [];
   let checked = 0;
-  const panel = document.querySelector("#swarm-map");
-  for (const element of panel.querySelectorAll(".ledger-tab, .ledger-pane *")) {
+  const panel = document.querySelector(scope);
+  for (const element of panel.querySelectorAll(selector)) {
     const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
     if (!own || !element.offsetParent) continue;
     const [r, g, b, a] = parse(getComputedStyle(element).color);
@@ -160,4 +168,54 @@ test("25. Clicking a node of the swarm graph highlights its blocks, and clicking
   await browser.locator('.ledger-tab[data-tab="graph"]').click();
   await expect(browser.locator('.swarm-node[data-linked="yes"]')).toHaveCount(1);
   await expect(browser.locator('.swarm-node[data-linked="yes"][aria-label^="retrofit_planner,"]')).toHaveCount(1);
+});
+
+test("26. The chain screen shows every block of the chat as a card, checks the links, and breaks them in a copy", async ({ app, screen, browser }) => {
+  await useScriptedRouter(browser, PARTNERS);
+  await app.open("/");
+  await screen.getByPlaceholder("Paste your API key").fill(TEST_KEY);
+  await screen.getByRole("button", "Save and start").tap();
+  await expect(screen.getByText("Assistant connected to this page.")).toBeVisible();
+  await screen.getByRole("textbox", "Your request").fill(QUESTION);
+  await screen.getByRole("button", "Send").tap();
+  for (const partner of ["Heatwright Home Energy", "Fernbrook Retrofit Grants"]) {
+    const card = screen.getByRole("group", new RegExp(`Contact ${partner} on your behalf`));
+    await expect(card).toBeVisible();
+    await card.getByRole("button", "Allow").tap();
+  }
+  await expect(screen.getByText(/^Plan: /)).toBeVisible();
+  await browser.locator('.ledger-tab[data-tab="ledger"]').click();
+  await expect(browser.locator(".ledger-stat")).toHaveCount(4);
+  const listed = await browser.locator(".ledger-block").count();
+  await browser.locator(".ledger-chain-open").click();
+  await expect(browser.locator(".chain-screen")).toBeVisible();
+  // One card for each block the tab lists, in one lane.
+  await expect(browser.locator(".chain-lane")).toHaveCount(1);
+  await expect(browser.locator(".chain-block")).toHaveCount(listed);
+  await expect(browser.locator('.chain-block[data-kind="genesis"]')).toHaveCount(1);
+  await expect(browser.locator('.chain-block[data-kind="consent"]').first()).toBeVisible();
+  // Choosing a card shows its hashes.
+  await browser.locator('.chain-block[data-index="2"]').click();
+  await expect(browser.locator(".chain-detail")).toContainText("Previous hash");
+  await expect(browser.locator('.chain-block[aria-pressed="true"]')).toHaveCount(1);
+  // Verify: every link turns green.
+  await browser.locator(".chain-lane-verify").click();
+  await expect(browser.locator(".chain-verdict")).toContainText("Verified");
+  await expect(browser.locator('.chain-link[data-state="ok"]')).toHaveCount(listed - 1);
+  // Change a copy: the check names the block, and the real chain still verifies.
+  await browser.locator('.chain-block[data-index="3"]').click();
+  await browser.locator(".chain-tamper").click();
+  await expect(browser.locator(".chain-verdict")).toContainText("Changed copy: block 3 fails");
+  await expect(browser.locator('.chain-link[data-state="bad"]')).toHaveCount(1);
+  await browser.locator(".chain-lane-verify").click();
+  await expect(browser.locator(".chain-verdict")).toContainText("Verified");
+  // Readable in both themes.
+  for (const theme of ["light", "dark"]) {
+    const {checked, failures} = await browser.evaluate(`(${auditPanel.toString()})(${JSON.stringify(theme)}, ".chain-screen", ".chain-screen *")`);
+    expect(checked).toBeGreaterThan(20);
+    expect({theme, failures}).toEqual({theme, failures: []});
+  }
+  await browser.locator(".chain-close").click();
+  await expect(browser.locator(".chain-screen")).toBeHidden();
+  await expectNoCspViolations(browser);
 });
