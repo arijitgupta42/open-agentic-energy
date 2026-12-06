@@ -597,6 +597,15 @@ export class Ledger {
   }
 
   /**
+   * The ids of the chats that have a chain.
+   *
+   * :return: A list of chat ids, as strings.
+   */
+  chats() {
+    return [...this.chains.keys()];
+  }
+
+  /**
    * List a chat's blocks.
    *
    * :param chat: The chat's id.

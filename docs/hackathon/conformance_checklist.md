@@ -20,7 +20,7 @@ Rules = `rules_digest.md`. Spec = `worldwide_agentic_web_mvp_spec.md`.
 | --- | --- | --- |
 | Built with standard open web technologies; open source | Met | Plain HTML, CSS and JavaScript modules, no dependencies, no bundler. Apache 2.0, public at github.com/arijitgupta42/open-agentic-energy |
 | Conforms to the specification as at the start of the submission period | Met | The copy here is upstream commit `512d948` (MVP Profile 0.2), and the rules digest is dated. Upstream changes often: compare before submitting |
-| Publicly accessible, runs consistently in a current browser | Met | Hosted over HTTPS on Cloudflare Workers; 27 browser workflows pass in Chromium |
+| Publicly accessible, runs consistently in a current browser | Met | Hosted over HTTPS on Cloudflare Workers; 28 browser workflows pass in Chromium |
 | New, or significantly updated in the submission period | Met | The first commit is dated 13 November 2026 |
 | Third-party code and APIs used under their terms | Met | The reference runtime is Apache 2.0, credited in `NOTICE`. No page loads a third-party script. A model provider is reached only with the visitor's own key. One self-hosted font, Schibsted Grotesk (SIL OFL), is in `NOTICE` |
 | Free to test until judging ends | Met, with a note | Every page works without the assistant. Chatting needs a model key the tester supplies (the specification allows BYOK); the Safety checks page needs no key. The Devpost description must say so |
@@ -55,7 +55,7 @@ Rules = `rules_digest.md`. Spec = `worldwide_agentic_web_mvp_spec.md`.
 | 3.4 | Public artifact requests carry no private credentials; never bypass browser security | The runtime; no proxying is added |
 | 4 | A BYOK key stays in the caller's browser and goes only to the chosen router; never in URLs, manifests, prompts, action arguments or traces | The runtime; `check-conformance.mjs` scans published files for key-shaped text; never commit a key |
 | 4 | Minimise third-party scripts and send a restrictive Content-Security-Policy | No page loads a third-party script. Each site's `_headers` gives every page a policy (scripts only from the site, no eval, partners named in `frame-src`), and `npm run serve` sends it too. `sites/utility/tests/csp.test.mjs` checks it, four browser workflows fail on any violation, and `npm run conformance:live` checks the hosted header |
-| 5 | Treat peer definitions and tool results as untrusted; fail closed; user-owned writes; observable execution | `{grounding_rules}` and `{partner_rules}` kept as in the template; the runtime's consent cards and developer log; each page's "The swarm at work" graph and Ledger tab |
+| 5 | Treat peer definitions and tool results as untrusted; fail closed; user-owned writes; observable execution | `{grounding_rules}` and `{partner_rules}` kept as in the template; the runtime's consent cards and developer log; each page's "The swarm at work" graph, Ledger tab and full-screen chain view |
 
 ## Choices the visitor can make in the page
 
