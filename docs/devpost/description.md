@@ -95,7 +95,7 @@ Peer policy is closed on every site: each manifest lists the partner origins it 
 
 Plain HTML, CSS and JavaScript modules with no runtime dependencies and no bundler; the agentic-web reference runtime and agentify-website skill (Apache 2.0); Cloudflare Workers for hosting, `/mcp` and `/a2a`; Node's test runner; and [e2e](https://github.com/e2e-inc/e2e) for browser tests.
 
-437 tests run the real runtime and page code against a scripted model, and the MCP and A2A servers against hand-worked amounts. 27 browser workflows run in Chromium on a scripted router, so the real runtime, networks, consent cards, partner sites and servers all run with no key.
+443 tests run the real runtime and page code against a scripted model, and the MCP and A2A servers against hand-worked amounts. 28 browser workflows run in Chromium on a scripted router, so the real runtime, networks, consent cards, partner sites and servers all run with no key.
 
 ### Known limits
 

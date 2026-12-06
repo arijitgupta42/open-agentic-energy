@@ -17,7 +17,7 @@ This repository holds three linked open agentic websites for the [Open Agentic W
 3. Two cards ask before Heatwright and Fernbrook are contacted. Each shows the whole request the partner will read. Choose Allow on both.
 4. In about a minute you get the fitting price (£9,200 to £11,200 for an 8 kW pump), the £5,000 heat pump grant and what Fernbrook still needs to know, and the running cost (Heat Pump Saver at £1,617.79 a year, £145.92 less than the cheapest tariff now).
 
-"The swarm at work" beside the chat draws the 11 agents as a live graph while the answer is made. Point at an agent or a call for a plain account of what it did, and open the Ledger tab for a signed record you can verify.
+"The swarm at work" beside the chat draws the 11 agents as a live graph while the answer is made. Point at an agent or a call for a plain account of what it did, and open the Ledger tab for a signed record you can verify, or open the full-screen chain view to see every block of every chat joined hash to hash.
 
 Without a key, the [Safety checks page](https://emberwick-energy.open-agentic-energy.workers.dev/lab/) runs on an in-page mock model and shows the runtime stopping an invalid network, a composition cycle, an over-budget request and a denied origin. It also shows the ledger catching four kinds of tampering.
 
@@ -33,7 +33,7 @@ The agents, actions and cross-site calls are in [docs/architecture.md](docs/arch
 
 ## Compliance with the hackathon rules
 
-**Last checked: 2 December 2026**, on `docs/succinct` (documentation rewrite; no row changes), against the [official rules](https://cognizant-agenticweb.devpost.com/rules) and [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the specification as it stood when the submission period opened. Earlier branches are in `git log`.
+**Last checked: 6 December 2026**, on `feat/ledger-chain-view` (a restyled Ledger tab and a full-screen chain view; no row changes, one more browser workflow and six more tests), against the [official rules](https://cognizant-agenticweb.devpost.com/rules) and [updates](https://cognizant-agenticweb.devpost.com/updates) as read that day, and the specification as it stood when the submission period opened. Earlier branches are in `git log`.
 
 The hosted sites meet every requirement the rules set for the submitted URL and every check in section 6 of the specification. Stage one of judging is a pass or fail on those. Two MUSTs in section 3.1 are met only in part, and two things are not done yet.
 
@@ -53,7 +53,7 @@ How it was checked:
 - `npm run check`: 50 conformance checks on the built files.
 - `npm run conformance:live -- --env production`: 80 checks on the hosted sites: CORS, manifests, networks, the bridge, each page's Content-Security-Policy, and each site's A2A Agent Card, preflight and signed `SendMessage`.
 - `check_partner.mjs` on every cross-site call from its real caller.
-- `npm test` (437 tests) and `npm run test:e2e` (27 browser workflows in Chromium), all passing.
+- `npm test` (443 tests) and `npm run test:e2e` (28 browser workflows in Chromium), all passing.
 - Browser checks with a live key (OpenRouter, `openai/gpt-6-luna`), recorded on issues #4 to #8.
 
 Every branch updates this section before it merges into `dev`: the date, the branch, any row it affects, and any count it changes. Before submitting, read the Devpost rules and updates again and compare the specification with upstream.
@@ -73,8 +73,8 @@ Node.js 22 or newer. The sites need nothing installed. The tests of the A2A serv
 
 ```shell
 npm run build      # write the published network files
-npm test           # 437 tests, no LLM
-npm run test:e2e   # 27 browser workflows on a scripted model
+npm test           # 443 tests, no LLM
+npm run test:e2e   # 28 browser workflows on a scripted model
 npm run check      # generated files, runtime copies and conformance
 npm run serve      # the three sites, each with /mcp and /a2a
 ```

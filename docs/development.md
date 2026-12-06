@@ -90,7 +90,7 @@ The tests do not show how well a model follows the instructions. That needs a br
 
 ### Browser workflow tests
 
-`npm run test:e2e` runs 27 workflows in Chromium with [e2e](https://github.com/e2e-inc/e2e), a development dependency (Apache 2.0). It starts `npm run serve` itself or reuses a server already on those ports, and turns off e2e's usage telemetry (`scripts/run-e2e.mjs`). The first time, install the browser with `npx @e2e-dev/web install chromium`.
+`npm run test:e2e` runs 28 workflows in Chromium with [e2e](https://github.com/e2e-inc/e2e), a development dependency (Apache 2.0). It starts `npm run serve` itself or reuses a server already on those ports, and turns off e2e's usage telemetry (`scripts/run-e2e.mjs`). The first time, install the browser with `npx @e2e-dev/web install chromium`.
 
 A server left running from an earlier change serves old server code, which can fail workflows that call A2A. Stop it before you run them.
 
